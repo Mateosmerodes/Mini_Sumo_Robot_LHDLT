@@ -2,7 +2,7 @@
 //
 // Placa: ESP32-S3-DevKitC-1 + 2 × TB6612FNG + 2 × VL53L0X + 2 × QRE1113 + módulo de arranque ST4RT.
 // Compilar con Arduino IDE (o arduino-cli), paquete de placas "esp32" de Espressif (3.x o 4.x)
-// y la librería "VL53L0X" de Pololu. Placa en el IDE: "ESP32S3 Dev Module", "USB CDC On Boot: Enabled".
+// La librería "VL53L0X" de Pololu va incluida en esta carpeta. Placa en el IDE: "ESP32S3 Dev Module", "USB CDC On Boot: Enabled".
 // Compilado sin errores ni avisos con arduino-cli y el core esp32 4.0.0 (13/12/2026).
 // Antes de cargar este programa, pasa la prueba de hardware: firmware/prueba_hardware_v2/.
 //
@@ -16,7 +16,7 @@
 //
 // ⚠️ Los valores marcados "A AJUSTAR" son hipótesis: no se ha probado en un robot real.
 #include <Wire.h>
-#include <VL53L0X.h>
+#include "VL53L0X.h"  // librería de Pololu incluida en esta carpeta (no hace falta instalarla)
 
 #include "arranque.h"
 #include "pines.h"

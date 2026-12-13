@@ -16,7 +16,7 @@
 // Si con '1' o '3' la rueda gira hacia atrás, cambia el signo de ese motor (1 <-> -1) AQUÍ y en
 // SIGNO_IZQ / SIGNO_DER de sumo_lhdt_v2.ino. Repite con 'a' hasta que las dos vayan hacia delante.
 #include <Wire.h>
-#include <VL53L0X.h>
+#include "VL53L0X.h"  // librería de Pololu incluida en esta carpeta (no hace falta instalarla)
 #include "pines.h"
 
 const int SIGNO_IZQ = 1, SIGNO_DER = -1;  // los mismos que en sumo_lhdt_v2.ino

@@ -20,7 +20,8 @@ Los dos compilan sin errores ni avisos con `arduino-cli` y el paquete `esp32` 4.
    `https://espressif.github.io/arduino-esp32/package_esp32_index.json`
 3. **Herramientas → Placa → Gestor de placas**, busca **esp32** e instala **"esp32 by Espressif Systems"** (la última, 3.x o 4.x).
    No confundir con "Arduino ESP32 Boards", que es otro.
-4. **Herramientas → Gestionar bibliotecas**, busca **VL53L0X** e instala la de **Pololu** (no la de Adafruit).
+4. La librería de los sensores de distancia (**VL53L0X de Pololu**) ya va dentro de cada carpeta
+   (`VL53L0X.h` y `VL53L0X.cpp`): **no hace falta instalar ninguna librería**.
 5. Elige la placa: **Herramientas → Placa → esp32 → ESP32S3 Dev Module**.
 6. En el menú **Herramientas**, deja así estas opciones (el resto como venga):
 
