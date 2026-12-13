@@ -8,6 +8,7 @@ Hay dos programas. Se cargan **por orden**:
 |---|---------|----------|
 | 1 | [`prueba_hardware_v2/`](prueba_hardware_v2/) | Comprobar sensores, batería, módulo ST4RT y cada motor, con el robot levantado. |
 | 2 | [`sumo_lhdt_v2/`](sumo_lhdt_v2/) | El programa de combate. |
+| — | [`control_wifi_v2/`](control_wifi_v2/) | Conducir el robot a mano desde el PC o el móvil por WiFi (para probar y practicar). |
 
 Los dos compilan sin errores ni avisos con `arduino-cli` y el paquete `esp32` 4.0.0 de Espressif (comprobado el 13/12/2026). **No se han probado en el robot real**: eso lo hacéis vosotros con el paso 3.
 
@@ -124,3 +125,14 @@ Es normal que el LED parpadee o cambie de color cuando se mueve ese motor. No af
 
 Los pines están en `pines.h`. Hay una copia en cada carpeta (Arduino IDE solo ve los archivos de la carpeta
 del programa). Si cambias uno, cambia los dos y también `hardware/pcb/scripts/design.py`.
+
+## Conducir el robot por WiFi (`control_wifi_v2`)
+
+1. Sube `control_wifi_v2` (con la batería conectada para que se muevan los motores).
+2. En el PC o el móvil, conéctate a la red WiFi **LHDT-robot** (clave **tabernas123**).
+3. Abre **http://192.168.4.1** en el navegador.
+4. Conduce con las **flechas** o **W A S D** (se pueden combinar, p. ej. W+D gira a la derecha avanzando) o con los botones.
+   La barra elige la velocidad (100 % = tope del 85 %). Espacio para parar. La página muestra la batería.
+5. Si sueltas la tecla o se corta el WiFi, el robot se para solo en 0,3 s.
+
+No usa los sensores. Para volver a combatir, sube otra vez `sumo_lhdt_v2`.

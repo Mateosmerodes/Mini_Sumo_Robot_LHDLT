@@ -9,6 +9,7 @@ Nada de lo indicado está probado en un robot físico.
 - La librería VL53L0X de Pololu (MIT) va copiada dentro de cada carpeta de programa: no hay que instalar nada.
 - `sumo_lhdt_v2`: compila sin errores ni avisos con arduino-cli y el core esp32 4.0.0. Añadido: bajada al 70 % tras 2 s empujando (calor del TB6612), freno de 30 ms antes de invertir el giro, lectura de los VL53L0X sin esperas y calibración del suelo al recibir la orden de inicio (con umbral fijo de reserva).
 - Arranque de práctica sin mando: botón BOOT o `s`/`p` por el Monitor Serie, cuenta atrás de 5 s (`ARRANQUE_PRACTICA`, poner a `false` en competición).
+- Nuevo `firmware/control_wifi_v2/`: conducir el robot por WiFi (red propia LHDT-robot, página en 192.168.4.1, teclado o botones, parada si no llegan órdenes en 300 ms).
 - Mapa de pines comprobado de nuevo contra `design.py` y el patillaje de la DevKitC-1: sin cambios.
 
 ## 2026-11-23 · Ficha técnica v2
