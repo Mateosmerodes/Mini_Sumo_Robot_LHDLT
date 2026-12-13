@@ -19,7 +19,7 @@
 #include "VL53L0X.h"  // librería de Pololu incluida en esta carpeta (no hace falta instalarla)
 #include "pines.h"
 
-const int SIGNO_IZQ = 1, SIGNO_DER = -1;  // los mismos que en sumo_lhdt_v2.ino
+const int SIGNO_IZQ = -1, SIGNO_DER = 1;  // los mismos que en sumo_lhdt_v2.ino
 const float POT_PRUEBA = 0.40f;
 const uint32_t PWM_HZ = 20000;
 const uint8_t PWM_BITS = 10;

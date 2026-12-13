@@ -27,7 +27,7 @@ const uint8_t PWM_BITS = 10;          // 0..1023
 const int PWM_MAX = (1 << PWM_BITS) - 1;
 // Signo de cada motor (1 o -1). Copia aquí los valores que te dé la prueba de hardware
 // (comando 'a': las dos ruedas tienen que ir hacia delante).
-const int SIGNO_IZQ = 1, SIGNO_DER = -1;
+const int SIGNO_IZQ = -1, SIGNO_DER = 1;
 // Los motores son de 6 V y la batería da hasta 8,4 V: se limita la potencia para no pasarse.
 const float POT_ATAQUE = 0.85f;       // A AJUSTAR
 const float POT_GIRO = 0.45f;         // A AJUSTAR

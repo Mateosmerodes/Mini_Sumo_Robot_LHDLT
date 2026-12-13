@@ -16,7 +16,7 @@
 
 const char *RED = "LHDT-robot";
 const char *CLAVE = "tabernas123";     // mínimo 8 caracteres
-const int SIGNO_IZQ = 1, SIGNO_DER = -1;  // los mismos que en sumo_lhdt_v2.ino
+const int SIGNO_IZQ = -1, SIGNO_DER = 1;  // los mismos que en sumo_lhdt_v2.ino
 const float POT_MAX = 0.85f;           // tope, igual que el ataque del programa de sumo
 const float POT_LIMITE = 0.70f;        // protección térmica del TB6612: tras 2 s por encima, baja a esto
 const uint32_t T_LIMITE_MS = 2000, T_ENFRIAR_MS = 500;
