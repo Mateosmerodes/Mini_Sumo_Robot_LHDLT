@@ -2,6 +2,13 @@
 
 Nada de lo indicado está probado en un robot físico.
 
+## 2026-12-13 · Firmware listo para cargar
+
+- Guía paso a paso para Arduino IDE: `firmware/LEEME.md`.
+- Nuevo programa de prueba de hardware `firmware/prueba_hardware_v2/` (batería, suelo, distancias, ST4RT y cada motor por orden del Monitor Serie, con el robot levantado).
+- `sumo_lhdt_v2`: compila sin errores ni avisos con arduino-cli y el core esp32 4.0.0. Añadido: bajada al 70 % tras 2 s empujando (calor del TB6612), freno de 30 ms antes de invertir el giro, lectura de los VL53L0X sin esperas y calibración del suelo al recibir la orden de inicio (con umbral fijo de reserva).
+- Mapa de pines comprobado de nuevo contra `design.py` y el patillaje de la DevKitC-1: sin cambios.
+
 ## 2026-11-23 · Ficha técnica v2
 
 - Ficha técnica del robot v2 (plantilla del curso rellenada) y anexo de cálculos en `entrega/ficha-tecnica/`.

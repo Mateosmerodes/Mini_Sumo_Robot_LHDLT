@@ -16,7 +16,9 @@ Nada está montado ni probado todavía.
 | Proyecto KiCad (esquemático y PCB) | [hardware/pcb/](hardware/pcb/) |
 | Ficheros para pedir la placa (Gerber, BOM, esquema en PDF) | [hardware/pcb/fabricacion/](hardware/pcb/fabricacion/) |
 | Chasis (script de Fusion 360, STEP, STL e imágenes) | [hardware/chasis/](hardware/chasis/README.md) |
-| Firmware (Arduino) | [firmware/sumo_lhdt_v2/](firmware/sumo_lhdt_v2/) |
+| Firmware (Arduino): cómo cargarlo | [firmware/LEEME.md](firmware/LEEME.md) |
+| Prueba de hardware | [firmware/prueba_hardware_v2/](firmware/prueba_hardware_v2/) |
+| Firmware de combate | [firmware/sumo_lhdt_v2/](firmware/sumo_lhdt_v2/) |
 | Cambios | [CHANGELOG.md](CHANGELOG.md) |
 
 ![Placa v2](docs/img/pcb_v2_cara_superior.png)

@@ -1,0 +1,106 @@
+# Cargar el código en la ESP32 (Arduino IDE)
+
+Robot v2 de LHDT · Los Hombres de las Tabernas. Placa: **ESP32-S3-DevKitC-1 N16R8**.
+
+Hay dos programas. Se cargan **por orden**:
+
+| # | Carpeta | Para qué |
+|---|---------|----------|
+| 1 | [`prueba_hardware_v2/`](prueba_hardware_v2/) | Comprobar sensores, batería, módulo ST4RT y cada motor, con el robot levantado. |
+| 2 | [`sumo_lhdt_v2/`](sumo_lhdt_v2/) | El programa de combate. |
+
+Los dos compilan sin errores ni avisos con `arduino-cli` y el paquete `esp32` 4.0.0 de Espressif (comprobado el 13/12/2026). **No se han probado en el robot real**: eso lo hacéis vosotros con el paso 3.
+
+---
+
+## 1. Preparar Arduino IDE (solo la primera vez)
+
+1. Instala **Arduino IDE 2** desde arduino.cc.
+2. **Archivo → Preferencias → "URLs adicionales de gestor de placas"**, pega:
+   `https://espressif.github.io/arduino-esp32/package_esp32_index.json`
+3. **Herramientas → Placa → Gestor de placas**, busca **esp32** e instala **"esp32 by Espressif Systems"** (la última, 3.x o 4.x).
+   No confundir con "Arduino ESP32 Boards", que es otro.
+4. **Herramientas → Gestionar bibliotecas**, busca **VL53L0X** e instala la de **Pololu** (no la de Adafruit).
+5. Elige la placa: **Herramientas → Placa → esp32 → ESP32S3 Dev Module**.
+6. En el menú **Herramientas**, deja así estas opciones (el resto como venga):
+
+   | Opción | Valor |
+   |---|---|
+   | USB CDC On Boot | **Enabled** (si no, el Monitor Serie no muestra nada) |
+   | Flash Size | 16MB (128Mb) |
+   | PSRAM | OPI PSRAM |
+   | Upload Mode | UART0 / Hardware CDC |
+
+## 2. Conectar y cargar
+
+1. La DevKit tiene **dos USB-C**. Usa el que pone **USB** (el USB nativo del ESP32-S3), no el que pone UART/COM.
+   (Con el de UART también se carga, pero entonces hay que poner "USB CDC On Boot: Disabled" para ver los mensajes.)
+2. **Herramientas → Puerto**: elige el que aparece al enchufar (COMx en Windows, /dev/ttyACM0 en Linux).
+3. Abre la carpeta del programa (Archivo → Abrir → `prueba_hardware_v2/prueba_hardware_v2.ino`). Los `.h` de la carpeta se abren solos como pestañas.
+4. Pulsa **Subir** (la flecha →).
+
+**Si la carga falla** ("Failed to connect", "No serial data received" o el puerto desaparece):
+mantén pulsado **BOOT**, pulsa y suelta **RST**, suelta **BOOT** y vuelve a pulsar Subir.
+Cuando termine, pulsa **RST** una vez para que arranque el programa.
+En este modo el puerto puede cambiar de número: vuelve a elegirlo en Herramientas → Puerto.
+
+## 3. Prueba de hardware (con el robot levantado)
+
+**Ruedas en el aire** (robot sobre un bote) y **batería conectada** (los motores van con la batería, no con el USB;
+la placa lleva un diodo para poder tener los dos a la vez).
+
+1. Carga `prueba_hardware_v2`.
+2. Abre **Herramientas → Monitor Serie** a **115200** baudios. Pulsa RST para ver los mensajes del arranque.
+3. Comprueba:
+   - **I2C**: primero no debe aparecer nada; después **0x30** y **0x31**, y "VL53L0X izquierdo: OK derecho: OK".
+     Si sale FALLO, revisa cables SDA/SCL/3V3/GND/XSHUT de ese sensor.
+   - **Bat**: con la batería cargada, entre 7,0 y 8,4 V. Compáralo con un polímetro.
+     Ojo: lleváis un **L7805** en lugar del LM2940. El 7805 necesita unos 2 V de margen, así que con la batería
+     por debajo de ~7 V los 5 V bajan. Cargad la batería antes de cada combate.
+   - **Suelo**: pon un papel negro y uno blanco bajo cada QRE1113. Sobre blanco la tensión tiene que ser
+     **claramente más baja** que sobre negro. Apunta los dos valores: el umbral fijo (`UMBRAL_FIJO_MV` en
+     `sumo_lhdt_v2.ino`, 1500 mV) tiene que quedar entre medias.
+   - **Dist**: acerca la mano a cada sensor. El número (mm) debe bajar. Sin nada delante sale 8190 o más.
+     Comprueba que el **izquierdo** es de verdad el de la izquierda.
+   - **ST4RT**: sin orden, `S=0`. Con la orden de inicio del mando del profesor, `S=1 -> COMBATE`.
+     Con la orden de parada, `S=0` y (si el módulo se comporta como el de referencia de p1r.se) `K=0`. Si no cambia nada, revisad el orden de los pines del módulo en J8.
+4. Motores: escribe en la caja de texto de arriba del Monitor Serie y pulsa Enter:
+   - `1` rueda izquierda adelante, `2` atrás; `3` rueda derecha adelante, `4` atrás; `a` las dos adelante.
+   - Cada orden mueve 1 s al 40 % y para.
+   - Si una rueda va al revés, cambia su signo (`SIGNO_IZQ` o `SIGNO_DER`, de 1 a -1 o al revés) **en los dos
+     programas**, vuelve a cargar la prueba y repite hasta que con `a` las dos vayan hacia delante.
+   - Si una rueda no se mueve: revisa su clema, el módulo TB6612 y que el fusible está puesto.
+
+## 4. Cargar el programa de sumo
+
+1. Abre `sumo_lhdt_v2/sumo_lhdt_v2.ino`, pon los `SIGNO_IZQ` / `SIGNO_DER` que te salieron en la prueba y súbelo.
+2. Al arrancar, el robot **no se mueve**: espera la orden de inicio del módulo ST4RT.
+3. Con la orden de inicio: calibra los sensores de suelo sobre el negro del dohyo (tarda ~1 ms) y empieza.
+4. Con la orden de parada: frena 0,3 s y apaga los motores hasta que se reinicie (como pide el reglamento).
+
+Qué hace el robot en combate:
+
+- **Línea blanca** (prioridad máxima): freno corto, marcha atrás 0,2 s y giro hacia dentro.
+- **Rival visto por los dos sensores**: a por él al 85 %.
+- **Rival visto por uno**: gira hacia ese lado.
+- **Nada**: gira sobre sí mismo buscando.
+
+Protecciones:
+
+- **Calentamiento del TB6612**: si lleva **2 s seguidos empujando** por encima del 70 %, la potencia baja al
+  **70 %** hasta que afloje medio segundo. Con los motores casi bloqueados, el driver se calienta si se le
+  pide el máximo mucho rato.
+- **Freno de 30 ms antes de invertir el giro**, para no pedir el doble de corriente de golpe.
+
+Valores para ajustar en pruebas (están arriba del todo en `sumo_lhdt_v2.ino`, marcados "A AJUSTAR"):
+`POT_ATAQUE`, `POT_GIRO`, `POT_BUSQUEDA`, `T_ATRAS_MS`, `T_GIRO_MS`, `FACTOR_BLANCO`, `UMBRAL_FIJO_MV`.
+
+### Nota sobre el LED RGB de la DevKit
+
+En muchas DevKitC-1 N16R8 el LED RGB está en el GPIO48, que esta placa usa para el motor derecho (`MD_IN2`).
+Es normal que el LED parpadee o cambie de color cuando se mueve ese motor. No afecta.
+
+## Si cambias un pin
+
+Los pines están en `pines.h`. Hay una copia en cada carpeta (Arduino IDE solo ve los archivos de la carpeta
+del programa). Si cambias uno, cambia los dos y también `hardware/pcb/scripts/design.py`.

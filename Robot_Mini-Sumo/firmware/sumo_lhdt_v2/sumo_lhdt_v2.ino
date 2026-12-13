@@ -1,8 +1,10 @@
 // sumo_lhdt_v2.ino — firmware básico del robot mini-sumo v2 (LHDT · Los Hombres de las Tabernas)
 //
 // Placa: ESP32-S3-DevKitC-1 + 2 × TB6612FNG + 2 × VL53L0X + 2 × QRE1113 + módulo de arranque ST4RT.
-// Compilar con Arduino IDE o arduino-cli, core "esp32" 3.x y la librería "VL53L0X" de Pololu.
-// Placa en el IDE: "ESP32S3 Dev Module".
+// Compilar con Arduino IDE (o arduino-cli), paquete de placas "esp32" de Espressif (3.x o 4.x)
+// y la librería "VL53L0X" de Pololu. Placa en el IDE: "ESP32S3 Dev Module", "USB CDC On Boot: Enabled".
+// Compilado sin errores ni avisos con arduino-cli y el core esp32 4.0.0 (13/12/2026).
+// Antes de cargar este programa, pasa la prueba de hardware: firmware/prueba_hardware_v2/.
 //
 // Estrategia sencilla:
 //   1. Espera la orden de inicio del módulo de arranque (pin S a 1).
@@ -23,7 +25,8 @@
 const uint32_t PWM_HZ = 20000;        // fuera del rango audible
 const uint8_t PWM_BITS = 10;          // 0..1023
 const int PWM_MAX = (1 << PWM_BITS) - 1;
-// Signo de cada motor (1 o -1). A AJUSTAR con las ruedas en el aire: con avanzar() las dos deben ir hacia delante.
+// Signo de cada motor (1 o -1). Copia aquí los valores que te dé la prueba de hardware
+// (comando 'a': las dos ruedas tienen que ir hacia delante).
 const int SIGNO_IZQ = 1, SIGNO_DER = -1;
 // Los motores son de 6 V y la batería da hasta 8,4 V: se limita la potencia para no pasarse.
 const float POT_ATAQUE = 0.85f;       // A AJUSTAR
@@ -33,12 +36,21 @@ const uint16_t TOF_MAX_MM = 600;      // más lejos es fuera del dohyo (77 cm de
 const uint32_t T_ATRAS_MS = 200;      // A AJUSTAR
 const uint32_t T_GIRO_MS = 250;       // A AJUSTAR
 const uint32_t T_FRENO_MS = 300;
-const float FACTOR_BLANCO = 0.55f;    // umbral = 0,55 × lectura sobre negro al encender. A AJUSTAR
+const uint32_t T_FRENO_INV_MS = 30;   // freno corto antes de invertir el giro (evita el pico de corriente)
+// Protección térmica del TB6612: empujando a fondo mucho rato (motores casi bloqueados) el driver se
+// calienta. Tras T_LIMITE_MS seguidos por encima de POT_LIMITE, la potencia se queda en POT_LIMITE
+// hasta que el robot afloje (deje de pedir más de POT_LIMITE durante T_ENFRIAR_MS).
+const float POT_LIMITE = 0.70f;
+const uint32_t T_LIMITE_MS = 2000;
+const uint32_t T_ENFRIAR_MS = 500;
+const float FACTOR_BLANCO = 0.55f;    // umbral = 0,55 × lectura sobre negro al arrancar. A AJUSTAR
+const uint16_t NEGRO_MIN_MV = 1000;   // si "negro" lee menos, la calibración no vale y se usa UMBRAL_FIJO_MV
+const uint16_t UMBRAL_FIJO_MV = 1500; // A AJUSTAR con los valores que muestre la prueba de hardware
 const float DIVISOR_VBAT = 133.0f / 33.0f;
 
 VL53L0X tof_izq, tof_der;
 Arranque arranque(2);
-uint16_t umbral_izq_mv = 1500, umbral_der_mv = 1500;
+uint16_t umbral_izq_mv = UMBRAL_FIJO_MV, umbral_der_mv = UMBRAL_FIJO_MV;
 
 // ------------------------------------------------------------------ motores
 void motor(int pin_pwm, int pin_in1, int pin_in2, float v) {
@@ -48,16 +60,46 @@ void motor(int pin_pwm, int pin_in1, int pin_in2, float v) {
   ledcWrite(pin_pwm, (uint32_t)(fabsf(v) * PWM_MAX));
 }
 
-void mover(float izq, float der) {
-  motor(pin::MI_PWM, pin::MI_IN1, pin::MI_IN2, SIGNO_IZQ * izq);
-  motor(pin::MD_PWM, pin::MD_IN1, pin::MD_IN2, SIGNO_DER * der);
-}
-
 void frenar() {  // TB6612: IN1 = IN2 = 1 con PWM a 1 -> cortocircuito del motor = freno
   digitalWrite(pin::MI_IN1, HIGH); digitalWrite(pin::MI_IN2, HIGH);
   digitalWrite(pin::MD_IN1, HIGH); digitalWrite(pin::MD_IN2, HIGH);
   ledcWrite(pin::MI_PWM, PWM_MAX);
   ledcWrite(pin::MD_PWM, PWM_MAX);
+}
+
+// Limitador térmico (ver POT_LIMITE). Devuelve el factor máximo permitido ahora mismo.
+float limite_termico(float pedido, uint32_t ahora) {
+  static uint32_t t_alto = 0, t_bajo = 0;
+  static bool limitado = false;
+  if (pedido > POT_LIMITE) {
+    t_bajo = 0;
+    if (!t_alto) t_alto = ahora ? ahora : 1;
+    if (ahora - t_alto >= T_LIMITE_MS) limitado = true;
+  } else {
+    t_alto = 0;
+    if (!t_bajo) t_bajo = ahora ? ahora : 1;
+    if (limitado && ahora - t_bajo >= T_ENFRIAR_MS) limitado = false;
+  }
+  return limitado ? POT_LIMITE : 1.0f;
+}
+
+void mover(float izq, float der) {
+  static int sentido_izq = 0, sentido_der = 0;
+  static uint32_t t_inv = 0;
+  uint32_t ahora = millis();
+  // Freno corto si alguna rueda cambia de sentido: invertir de golpe casi duplica la corriente.
+  int si = (izq > 0) - (izq < 0), sd = (der > 0) - (der < 0);
+  if ((si && sentido_izq && si != sentido_izq) || (sd && sentido_der && sd != sentido_der)) t_inv = ahora ? ahora : 1;
+  if (si) sentido_izq = si;
+  if (sd) sentido_der = sd;
+  if (t_inv && ahora - t_inv < T_FRENO_INV_MS) { frenar(); return; }
+  t_inv = 0;
+
+  float lim = limite_termico(max(fabsf(izq), fabsf(der)), ahora);
+  izq = constrain(izq, -lim, lim);
+  der = constrain(der, -lim, lim);
+  motor(pin::MI_PWM, pin::MI_IN1, pin::MI_IN2, SIGNO_IZQ * izq);
+  motor(pin::MD_PWM, pin::MD_IN1, pin::MD_IN2, SIGNO_DER * der);
 }
 
 // ------------------------------------------------------------------ sensores
@@ -80,16 +122,29 @@ bool iniciar_tof(VL53L0X &s, int xshut, uint8_t direccion) {
   return true;
 }
 
-uint16_t distancia(VL53L0X &s) {
-  uint16_t d = s.readRangeContinuousMillimeters();
-  return (s.timeoutOccurred() || d > TOF_MAX_MM) ? 0 : d;  // 0 = no ve nada
+// Lectura SIN ESPERA: si el sensor aún no tiene medida nueva, devuelve la anterior.
+// (readRangeContinuousMillimeters() espera hasta 20 ms por sensor y retrasaría ver la línea blanca.)
+uint16_t distancia(VL53L0X &s, uint16_t &ultima, uint32_t &t_ultima) {
+  uint32_t ahora = millis();
+  if (s.readReg(VL53L0X::RESULT_INTERRUPT_STATUS) & 0x07) {
+    uint16_t d = s.readReg16Bit(VL53L0X::RESULT_RANGE_STATUS + 10);
+    s.writeReg(VL53L0X::SYSTEM_INTERRUPT_CLEAR, 0x01);
+    ultima = (d > TOF_MAX_MM) ? 0 : d;  // 0 = no ve nada
+    t_ultima = ahora;
+  } else if (ahora - t_ultima > 100) {
+    ultima = 0;  // el sensor no da medidas (desconectado o colgado): se toma como "no ve nada"
+  }
+  return ultima;
 }
 
-void calibrar_suelo() {  // el robot se enciende sobre el negro del dohyo
+// Se llama al recibir la orden de inicio: en ese momento el robot está seguro sobre el negro del dohyo.
+// Tarda ~1 ms. Si la lectura no parece "negro" (sensor suelto, robot fuera), usa el umbral fijo.
+void calibrar_suelo() {
   uint32_t si = 0, sd = 0;
-  for (int i = 0; i < 32; i++) { si += leer_mv(pin::LINEA_IZQ); sd += leer_mv(pin::LINEA_DER); delay(5); }
-  umbral_izq_mv = FACTOR_BLANCO * si / 32;
-  umbral_der_mv = FACTOR_BLANCO * sd / 32;
+  for (int i = 0; i < 16; i++) { si += leer_mv(pin::LINEA_IZQ); sd += leer_mv(pin::LINEA_DER); }
+  si /= 16; sd /= 16;
+  umbral_izq_mv = si >= NEGRO_MIN_MV ? FACTOR_BLANCO * si : UMBRAL_FIJO_MV;
+  umbral_der_mv = sd >= NEGRO_MIN_MV ? FACTOR_BLANCO * sd : UMBRAL_FIJO_MV;
 }
 
 // ------------------------------------------------------------------ arranque
@@ -113,8 +168,7 @@ void setup() {
   bool ok_d = iniciar_tof(tof_der, pin::XSHUT_DER, 0x31);
   Serial.printf("ToF izq %s, der %s\n", ok_i ? "OK" : "FALLO", ok_d ? "OK" : "FALLO");
 
-  calibrar_suelo();
-  Serial.printf("Umbral suelo izq %u mV, der %u mV. Bateria %.2f V\n", umbral_izq_mv, umbral_der_mv, vbat());
+  Serial.printf("Bateria %.2f V. Esperando la orden de inicio del modulo ST4RT...\n", vbat());
 }
 
 // ------------------------------------------------------------------ bucle
@@ -128,7 +182,10 @@ void loop() {
   // El módulo: S = 1 combate. K = 0 parar ya (si K no está conectado, el pull-down lo deja a 0;
   // por eso K solo se tiene en cuenta una vez empezado el combate).
   bool start = digitalRead(pin::ST_START);
-  arranque.actualizar(start, ahora);
+  if (arranque.actualizar(start, ahora) && arranque.estado() == EstadoArranque::COMBATE) {
+    calibrar_suelo();
+    Serial.printf("COMBATE. Umbral suelo izq %u mV, der %u mV\n", umbral_izq_mv, umbral_der_mv);
+  }
   EstadoArranque e = arranque.estado();
   if (e == EstadoArranque::COMBATE && !digitalRead(pin::ST_KILL) && ahora - arranque.t_cambio_ms() > 50) {
     // KILL a 0 en pleno combate: se trata como parada (sin confirmar si el ST4RT usa K así)
@@ -165,7 +222,9 @@ void loop() {
   }
 
   // 2. Rival
-  uint16_t di = distancia(tof_izq), dd = distancia(tof_der);
+  static uint16_t ult_i = 0, ult_d = 0;
+  static uint32_t t_i = 0, t_d = 0;
+  uint16_t di = distancia(tof_izq, ult_i, t_i), dd = distancia(tof_der, ult_d, t_d);
   if (di && dd) {
     mover(POT_ATAQUE, POT_ATAQUE);
   } else if (di) {
