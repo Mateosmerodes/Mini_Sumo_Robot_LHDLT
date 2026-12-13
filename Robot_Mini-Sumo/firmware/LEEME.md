@@ -45,6 +45,11 @@ mantén pulsado **BOOT**, pulsa y suelta **RST**, suelta **BOOT** y vuelve a pul
 Cuando termine, pulsa **RST** una vez para que arranque el programa.
 En este modo el puerto puede cambiar de número: vuelve a elegirlo en Herramientas → Puerto.
 
+**Si el Monitor Serie no muestra nada:**
+1. Tras subir, pulsa **RST** en la DevKit. Luego **cierra y vuelve a abrir** el Monitor Serie (al reiniciar, el USB se desconecta un momento).
+2. Si sigue sin salir nada, usa el **otro USB-C (UART/COM)**, pon **USB CDC On Boot: Disabled**, vuelve a subir y elige el puerto nuevo (en Linux `/dev/ttyUSB0` o `/dev/ttyACM1`).
+3. En Linux, si el puerto se "pierde", el programa ModemManager puede estar interfiriendo: `sudo systemctl stop ModemManager`.
+
 ## 3. Prueba de hardware (con el robot levantado)
 
 **Ruedas en el aire** (robot sobre un bote) y **batería conectada** (los motores van con la batería, no con el USB;

@@ -70,8 +70,10 @@ void escanear_i2c() {
 
 void setup() {
   Serial.begin(115200);
-  delay(2000);  // tiempo para abrir el Monitor Serie
-  Serial.println("\n=== Prueba de hardware robot v2 LHDT ===");
+  // Espera hasta 5 s a que el Monitor Serie esté abierto (por el USB nativo). Si no lo está, sigue igual.
+  while (!Serial && millis() < 5000) delay(10);
+  delay(500);
+  for (int i = 0; i < 3; i++) Serial.println("=== Prueba de hardware robot v2 LHDT: la ESP32 funciona ===");
 
   pinMode(pin::MOT_STBY, OUTPUT);
   digitalWrite(pin::MOT_STBY, LOW);
@@ -86,11 +88,15 @@ void setup() {
   // Los dos VL53L0X apagados con XSHUT; se enciende uno, se le cambia la dirección, luego el otro.
   pinMode(pin::XSHUT_IZQ, OUTPUT); digitalWrite(pin::XSHUT_IZQ, LOW);
   pinMode(pin::XSHUT_DER, OUTPUT); digitalWrite(pin::XSHUT_DER, LOW);
-  Wire.begin(pin::I2C_SDA, pin::I2C_SCL, 400000);
+  Serial.println("Iniciando I2C...");
+  Wire.begin(pin::I2C_SDA, pin::I2C_SCL, 100000);
+  Wire.setTimeOut(20);  // si el bus está mal conectado, no se queda colgado
   delay(10);
   Serial.println("Con los dos XSHUT a 0 no deberia aparecer ninguno:");
   escanear_i2c();
+  Serial.println("Iniciando VL53L0X izquierdo...");
   ok_izq = iniciar_tof(tof_izq, pin::XSHUT_IZQ, 0x30);
+  Serial.println("Iniciando VL53L0X derecho...");
   ok_der = iniciar_tof(tof_der, pin::XSHUT_DER, 0x31);
   Serial.println("Ahora deberian aparecer 0x30 (izq) y 0x31 (der):");
   escanear_i2c();
@@ -113,7 +119,7 @@ void loop() {
   }
 
   static uint32_t t = 0;
-  if (!imprimir || millis() - t < 300) return;
+  if (!imprimir || millis() - t < 500) return;
   t = millis();
   float vb = analogReadMilliVolts(pin::VBAT_SENSE) * DIVISOR_VBAT / 1000.0f;
   int li = analogReadMilliVolts(pin::LINEA_IZQ), ld = analogReadMilliVolts(pin::LINEA_DER);
