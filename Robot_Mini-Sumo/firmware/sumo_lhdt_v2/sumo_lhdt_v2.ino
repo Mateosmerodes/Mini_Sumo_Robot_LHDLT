@@ -48,6 +48,14 @@ const uint16_t NEGRO_MIN_MV = 1000;   // si "negro" lee menos, la calibración n
 const uint16_t UMBRAL_FIJO_MV = 1500; // A AJUSTAR con los valores que muestre la prueba de hardware
 const float DIVISOR_VBAT = 133.0f / 33.0f;
 
+// ARRANQUE DE PRÁCTICA (sin mando): botón BOOT de la DevKit o 's' por el Monitor Serie.
+//   Pulsar BOOT (o enviar 's'): cuenta atrás de 5 s y a combatir.
+//   Volver a pulsar BOOT (o enviar 'p'): frena y vuelve a esperar (se puede empezar otra vez).
+// El módulo ST4RT sigue funcionando igual. En la COMPETICIÓN pon esto a false.
+const bool ARRANQUE_PRACTICA = true;
+const int PIN_BOOT = 0;                // botón BOOT de la DevKit (pulsado = 0)
+const uint32_t T_CUENTA_ATRAS_MS = 5000;
+
 VL53L0X tof_izq, tof_der;
 Arranque arranque(2);
 uint16_t umbral_izq_mv = UMBRAL_FIJO_MV, umbral_der_mv = UMBRAL_FIJO_MV;
@@ -158,6 +166,7 @@ void setup() {
   ledcAttach(pin::MD_PWM, PWM_HZ, PWM_BITS);
   pinMode(pin::ST_START, INPUT);
   pinMode(pin::ST_KILL, INPUT);
+  pinMode(PIN_BOOT, INPUT_PULLUP);
   analogSetAttenuation(ADC_11db);
 
   pinMode(pin::XSHUT_IZQ, OUTPUT); digitalWrite(pin::XSHUT_IZQ, LOW);
@@ -169,6 +178,49 @@ void setup() {
   Serial.printf("ToF izq %s, der %s\n", ok_i ? "OK" : "FALLO", ok_d ? "OK" : "FALLO");
 
   Serial.printf("Bateria %.2f V. Esperando la orden de inicio del modulo ST4RT...\n", vbat());
+  if (ARRANQUE_PRACTICA) Serial.println("Modo practica: pulsa BOOT o envia 's' para empezar (5 s), BOOT o 'p' para parar.");
+}
+
+// ------------------------------------------------------------------ arranque de práctica
+enum class Practica { ESPERA, CUENTA, COMBATE };
+Practica practica = Practica::ESPERA;
+uint32_t t_practica = 0;
+
+// Devuelve 's' o 'p' si se ha pedido arrancar o parar (botón BOOT o Monitor Serie), o 0.
+char orden_practica(uint32_t ahora) {
+  char orden = 0;
+  while (Serial.available()) {
+    char c = Serial.read();
+    if (c == 's' || c == 'S') orden = 's';
+    if (c == 'p' || c == 'P') orden = 'p';
+  }
+  static bool antes = false;
+  static uint32_t t_boton = 0;
+  bool pulsado = digitalRead(PIN_BOOT) == LOW;
+  if (pulsado && !antes && ahora - t_boton > 300) {  // antirrebote
+    t_boton = ahora;
+    orden = (practica == Practica::ESPERA) ? 's' : 'p';
+  }
+  antes = pulsado;
+  return orden;
+}
+
+void actualizar_practica(uint32_t ahora) {
+  if (!ARRANQUE_PRACTICA) return;
+  char orden = orden_practica(ahora);
+  if (orden == 's' && practica == Practica::ESPERA) {
+    practica = Practica::CUENTA;
+    t_practica = ahora;
+    Serial.println("PRACTICA: cuenta atras de 5 s...");
+  } else if (orden == 'p' && practica != Practica::ESPERA) {
+    practica = Practica::ESPERA;
+    Serial.println("PRACTICA: parado. Pulsa BOOT o envia 's' para empezar otra vez.");
+  }
+  if (practica == Practica::CUENTA && ahora - t_practica >= T_CUENTA_ATRAS_MS) {
+    practica = Practica::COMBATE;
+    calibrar_suelo();
+    Serial.printf("PRACTICA: COMBATE. Umbral suelo izq %u mV, der %u mV\n", umbral_izq_mv, umbral_der_mv);
+  }
 }
 
 // ------------------------------------------------------------------ bucle
@@ -192,14 +244,20 @@ void loop() {
     e = EstadoArranque::PARADO;
   }
 
-  if (e != EstadoArranque::COMBATE) {
-    static uint32_t t_parada = 0;
-    if (e == EstadoArranque::PARADO) {
-      if (!t_parada) t_parada = ahora;
-      if (ahora - t_parada < T_FRENO_MS) { digitalWrite(pin::MOT_STBY, HIGH); frenar(); return; }
-    }
+  // Práctica: solo mientras el módulo no haya dado ninguna orden. La parada del módulo manda siempre.
+  actualizar_practica(ahora);
+  bool combate = (e == EstadoArranque::COMBATE) ||
+                 (ARRANQUE_PRACTICA && e == EstadoArranque::ESPERA && practica == Practica::COMBATE);
+
+  static bool combate_antes = false;
+  static uint32_t t_parada = 0;
+  if (combate_antes && !combate) t_parada = ahora ? ahora : 1;  // acaba de parar: frenar un rato
+  combate_antes = combate;
+  if (!combate) {
+    if (t_parada && ahora - t_parada < T_FRENO_MS) { digitalWrite(pin::MOT_STBY, HIGH); frenar(); return; }
     mover(0, 0);
     digitalWrite(pin::MOT_STBY, LOW);
+    maniobra = Maniobra::NINGUNA;
     return;
   }
   digitalWrite(pin::MOT_STBY, HIGH);

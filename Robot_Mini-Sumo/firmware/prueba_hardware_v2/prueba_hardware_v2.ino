@@ -79,8 +79,11 @@ void setup() {
   digitalWrite(pin::MOT_STBY, LOW);
   const int salidas[] = {pin::MI_IN1, pin::MI_IN2, pin::MD_IN1, pin::MD_IN2};
   for (int p : salidas) { pinMode(p, OUTPUT); digitalWrite(p, LOW); }
-  ledcAttach(pin::MI_PWM, PWM_HZ, PWM_BITS);
-  ledcAttach(pin::MD_PWM, PWM_HZ, PWM_BITS);
+  bool pwm_i = ledcAttach(pin::MI_PWM, PWM_HZ, PWM_BITS);
+  bool pwm_d = ledcAttach(pin::MD_PWM, PWM_HZ, PWM_BITS);
+  Serial.printf("PWM motor izq (GPIO%d): %s   der (GPIO%d): %s\n", pin::MI_PWM, pwm_i ? "OK" : "FALLO",
+                pin::MD_PWM, pwm_d ? "OK" : "FALLO");
+  Serial.println("Recuerda: los motores solo se mueven con la BATERIA conectada (el USB no les da corriente).");
   pinMode(pin::ST_START, INPUT);
   pinMode(pin::ST_KILL, INPUT);
   analogSetAttenuation(ADC_11db);

@@ -75,7 +75,10 @@ la placa lleva un diodo para poder tener los dos a la vez).
    - Cada orden mueve 1 s al 40 % y para.
    - Si una rueda va al revés, cambia su signo (`SIGNO_IZQ` o `SIGNO_DER`, de 1 a -1 o al revés) **en los dos
      programas**, vuelve a cargar la prueba y repite hasta que con `a` las dos vayan hacia delante.
-   - Si una rueda no se mueve: revisa su clema, el módulo TB6612 y que el fusible está puesto.
+   - Si ninguna rueda se mueve: ¿está la **batería** conectada y el **fusible** puesto? Con solo el USB los motores no tienen corriente.
+     Al arrancar, la prueba dice si el PWM de cada motor está "OK".
+   - Si una rueda no se mueve: revisa su clema y el módulo TB6612. Con un polímetro, mientras se mueve:
+     VM ≈ batería, VCC ≈ 3,3 V, STBY ≈ 3,3 V.
 
 ## 4. Cargar el programa de sumo
 
@@ -83,6 +86,17 @@ la placa lleva un diodo para poder tener los dos a la vez).
 2. Al arrancar, el robot **no se mueve**: espera la orden de inicio del módulo ST4RT.
 3. Con la orden de inicio: calibra los sensores de suelo sobre el negro del dohyo (tarda ~1 ms) y empieza.
 4. Con la orden de parada: frena 0,3 s y apaga los motores hasta que se reinicie (como pide el reglamento).
+
+### Practicar sin mando (botón BOOT)
+
+La orden oficial de inicio y parada la da el juez (el profesor) con su **mando de infrarrojos RC5** al módulo ST4RT.
+Para practicar sin mando:
+
+- Pulsa **BOOT** en la DevKit (con el robot ya encendido, no mientras pulsas RST) o envía **`s`** por el Monitor Serie:
+  cuenta atrás de **5 s** y empieza a combatir.
+- Vuelve a pulsar **BOOT** o envía **`p`**: frena y se queda esperando otra vez.
+- El ST4RT funciona a la vez. Si el módulo da la orden de parada, manda él.
+- **Para la competición**, pon `ARRANQUE_PRACTICA = false` en `sumo_lhdt_v2.ino` y vuelve a subirlo.
 
 Qué hace el robot en combate:
 
