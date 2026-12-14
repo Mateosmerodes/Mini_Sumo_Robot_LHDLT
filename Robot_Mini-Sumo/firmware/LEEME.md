@@ -99,6 +99,20 @@ Para practicar sin mando:
 - El ST4RT funciona a la vez. Si el módulo da la orden de parada, manda él.
 - **Para la competición**, pon `ARRANQUE_PRACTICA = false` en `sumo_lhdt_v2.ino` y vuelve a subirlo.
 
+### Ver qué hace el robot (Monitor Serie)
+
+Con el USB conectado y el Monitor Serie a 115200, el programa de sumo escribe 4 líneas por segundo, por ejemplo:
+
+```
+[COMBATE] ST4RT S=0 K=0 | suelo izq 2950/1622 mV negro, der 3300/1815 mV negro | dist izq 0 der 230 mm | RIVAL A LA DER -> motores izq  +45 % der  +14 % STBY=1 | bat 7.92 V | vuelta max 3 ms
+```
+
+- Entre corchetes, el estado: ESPERANDO, CUENTA ATRAS, COMBATE o PARADO.
+- `suelo`: la lectura y el umbral de cada sensor. Si sale BLANCO sin estar en la línea, el robot creerá que está en el borde y solo irá marcha atrás.
+  Si un sensor está roto, pon `USAR_SUELO_IZQ` o `USAR_SUELO_DER` a `false`.
+- `dist`: lo que ven los VL53L0X (0 = nada). FALLO = ese sensor no arrancó.
+- Lo que decide hacer y lo que manda a los motores (en %), y si los drivers están activados (STBY=1).
+
 Qué hace el robot en combate:
 
 - **Línea blanca** (prioridad máxima): freno corto, marcha atrás 0,2 s y giro hacia dentro.

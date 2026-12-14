@@ -56,7 +56,19 @@ const bool ARRANQUE_PRACTICA = true;
 const int PIN_BOOT = 0;                // botón BOOT de la DevKit (pulsado = 0)
 const uint32_t T_CUENTA_ATRAS_MS = 5000;
 
+// DEPURACIÓN: escribe en el Monitor Serie (115200) qué ve y qué hace el robot cada DEPURAR_MS.
+// En la competición se puede dejar (no molesta) o poner a false.
+const bool DEPURAR = true;
+const uint32_t DEPURAR_MS = 250;
+// Si un sensor de suelo está roto o mal conectado, ponlo a false y el robot no lo usará.
+const bool USAR_SUELO_IZQ = true, USAR_SUELO_DER = true;
+
 VL53L0X tof_izq, tof_der;
+bool tof_ok_izq = false, tof_ok_der = false;
+// Lo que se enseña al depurar
+const char *dbg_accion = "-";
+float dbg_izq = 0, dbg_der = 0;
+uint16_t dbg_di = 0, dbg_dd = 0;
 Arranque arranque(2);
 uint16_t umbral_izq_mv = UMBRAL_FIJO_MV, umbral_der_mv = UMBRAL_FIJO_MV;
 
@@ -100,12 +112,14 @@ void mover(float izq, float der) {
   if ((si && sentido_izq && si != sentido_izq) || (sd && sentido_der && sd != sentido_der)) t_inv = ahora ? ahora : 1;
   if (si) sentido_izq = si;
   if (sd) sentido_der = sd;
-  if (t_inv && ahora - t_inv < T_FRENO_INV_MS) { frenar(); return; }
+  if (t_inv && ahora - t_inv < T_FRENO_INV_MS) { frenar(); dbg_izq = dbg_der = 0; return; }
   t_inv = 0;
 
   float lim = limite_termico(max(fabsf(izq), fabsf(der)), ahora);
   izq = constrain(izq, -lim, lim);
   der = constrain(der, -lim, lim);
+  dbg_izq = izq;
+  dbg_der = der;
   motor(pin::MI_PWM, pin::MI_IN1, pin::MI_IN2, SIGNO_IZQ * izq);
   motor(pin::MD_PWM, pin::MD_IN1, pin::MD_IN2, SIGNO_DER * der);
 }
@@ -114,8 +128,8 @@ void mover(float izq, float der) {
 uint16_t leer_mv(int pin) { return analogReadMilliVolts(pin); }
 
 // QRE1113: el blanco refleja más luz -> tensión MÁS BAJA que sobre negro
-bool blanco_izq() { return leer_mv(pin::LINEA_IZQ) < umbral_izq_mv; }
-bool blanco_der() { return leer_mv(pin::LINEA_DER) < umbral_der_mv; }
+bool blanco_izq() { return USAR_SUELO_IZQ && leer_mv(pin::LINEA_IZQ) < umbral_izq_mv; }
+bool blanco_der() { return USAR_SUELO_DER && leer_mv(pin::LINEA_DER) < umbral_der_mv; }
 
 float vbat() { return leer_mv(pin::VBAT_SENSE) * DIVISOR_VBAT / 1000.0f; }
 
@@ -173,9 +187,9 @@ void setup() {
   pinMode(pin::XSHUT_DER, OUTPUT); digitalWrite(pin::XSHUT_DER, LOW);
   Wire.begin(pin::I2C_SDA, pin::I2C_SCL, 400000);
   delay(10);
-  bool ok_i = iniciar_tof(tof_izq, pin::XSHUT_IZQ, 0x30);
-  bool ok_d = iniciar_tof(tof_der, pin::XSHUT_DER, 0x31);
-  Serial.printf("ToF izq %s, der %s\n", ok_i ? "OK" : "FALLO", ok_d ? "OK" : "FALLO");
+  tof_ok_izq = iniciar_tof(tof_izq, pin::XSHUT_IZQ, 0x30);
+  tof_ok_der = iniciar_tof(tof_der, pin::XSHUT_DER, 0x31);
+  Serial.printf("ToF izq %s, der %s\n", tof_ok_izq ? "OK" : "FALLO", tof_ok_der ? "OK" : "FALLO");
 
   Serial.printf("Bateria %.2f V. Esperando la orden de inicio del modulo ST4RT...\n", vbat());
   if (ARRANQUE_PRACTICA) Serial.println("Modo practica: pulsa BOOT o envia 's' para empezar (5 s), BOOT o 'p' para parar.");
@@ -216,6 +230,12 @@ void actualizar_practica(uint32_t ahora) {
     practica = Practica::ESPERA;
     Serial.println("PRACTICA: parado. Pulsa BOOT o envia 's' para empezar otra vez.");
   }
+  if (practica == Practica::CUENTA) {
+    static uint32_t seg_antes = 99;
+    uint32_t seg = (T_CUENTA_ATRAS_MS - min(ahora - t_practica, T_CUENTA_ATRAS_MS) + 999) / 1000;
+    if (seg != seg_antes && seg > 0) { Serial.printf("PRACTICA: %lu...\n", (unsigned long)seg); }
+    seg_antes = seg;
+  }
   if (practica == Practica::CUENTA && ahora - t_practica >= T_CUENTA_ATRAS_MS) {
     practica = Practica::COMBATE;
     calibrar_suelo();
@@ -228,6 +248,28 @@ enum class Maniobra { NINGUNA, ATRAS, GIRO };
 Maniobra maniobra = Maniobra::NINGUNA;
 uint32_t t_maniobra = 0;
 int giro_signo = 1;  // 1 = girar a la derecha
+
+// Una línea con todo lo que importa. Ejemplo:
+// [COMBATE] ST4RT S=0 K=0 | suelo izq 2950/1622 mV negro, der 3300/1815 mV negro | dist izq 0 der 230 mm |
+//   BUSQUEDA -> motores izq +40 % der -40 % STBY=1 | bat 7.92 V | vuelta max 3 ms
+void depurar(uint32_t ahora, const char *estado) {
+  static uint32_t t = 0, t_vuelta = 0, vuelta_max = 0;
+  uint32_t v = ahora - t_vuelta;
+  t_vuelta = ahora;
+  if (v > vuelta_max) vuelta_max = v;
+  if (!DEPURAR || ahora - t < DEPURAR_MS) return;
+  t = ahora;
+  uint16_t li = leer_mv(pin::LINEA_IZQ), ld = leer_mv(pin::LINEA_DER);
+  Serial.printf("[%s] ST4RT S=%d K=%d | suelo izq %4u/%4u mV %s%s, der %4u/%4u mV %s%s | dist izq %s%u der %s%u mm | "
+                "%s -> motores izq %+4.0f %% der %+4.0f %% STBY=%d | bat %.2f V | vuelta max %lu ms\n",
+                estado, digitalRead(pin::ST_START), digitalRead(pin::ST_KILL),
+                li, umbral_izq_mv, li < umbral_izq_mv ? "BLANCO" : "negro", USAR_SUELO_IZQ ? "" : "(no se usa)",
+                ld, umbral_der_mv, ld < umbral_der_mv ? "BLANCO" : "negro", USAR_SUELO_DER ? "" : "(no se usa)",
+                tof_ok_izq ? "" : "FALLO ", dbg_di, tof_ok_der ? "" : "FALLO ", dbg_dd,
+                dbg_accion, dbg_izq * 100, dbg_der * 100, digitalRead(pin::MOT_STBY), vbat(),
+                (unsigned long)vuelta_max);
+  vuelta_max = 0;
+}
 
 void loop() {
   uint32_t ahora = millis();
@@ -249,12 +291,21 @@ void loop() {
   bool combate = (e == EstadoArranque::COMBATE) ||
                  (ARRANQUE_PRACTICA && e == EstadoArranque::ESPERA && practica == Practica::COMBATE);
 
+  const char *estado = combate ? "COMBATE"
+                      : e == EstadoArranque::PARADO ? "PARADO (ST4RT)"
+                      : practica == Practica::CUENTA ? "CUENTA ATRAS"
+                      : "ESPERANDO: pulsa BOOT o envia s";
+  depurar(ahora, estado);
+
   static bool combate_antes = false;
   static uint32_t t_parada = 0;
   if (combate_antes && !combate) t_parada = ahora ? ahora : 1;  // acaba de parar: frenar un rato
   combate_antes = combate;
   if (!combate) {
-    if (t_parada && ahora - t_parada < T_FRENO_MS) { digitalWrite(pin::MOT_STBY, HIGH); frenar(); return; }
+    if (t_parada && ahora - t_parada < T_FRENO_MS) {
+      digitalWrite(pin::MOT_STBY, HIGH); frenar(); dbg_accion = "FRENO"; dbg_izq = dbg_der = 0; return;
+    }
+    dbg_accion = "QUIETO";
     mover(0, 0);
     digitalWrite(pin::MOT_STBY, LOW);
     maniobra = Maniobra::NINGUNA;
@@ -270,12 +321,14 @@ void loop() {
     giro_signo = bi ? 1 : -1;  // blanco a la izquierda -> girar a la derecha
   }
   if (maniobra == Maniobra::ATRAS) {
-    if (ahora - t_maniobra < T_ATRAS_MS) { mover(-POT_ATAQUE, -POT_ATAQUE); return; }
+    if (ahora - t_maniobra < T_ATRAS_MS) { dbg_accion = "BORDE: ATRAS"; mover(-POT_ATAQUE, -POT_ATAQUE); return; }
     maniobra = Maniobra::GIRO;
     t_maniobra = ahora;
   }
   if (maniobra == Maniobra::GIRO) {
-    if (ahora - t_maniobra < T_GIRO_MS) { mover(giro_signo * POT_GIRO, -giro_signo * POT_GIRO); return; }
+    if (ahora - t_maniobra < T_GIRO_MS) {
+      dbg_accion = "BORDE: GIRO"; mover(giro_signo * POT_GIRO, -giro_signo * POT_GIRO); return;
+    }
     maniobra = Maniobra::NINGUNA;
   }
 
@@ -283,14 +336,19 @@ void loop() {
   static uint16_t ult_i = 0, ult_d = 0;
   static uint32_t t_i = 0, t_d = 0;
   uint16_t di = distancia(tof_izq, ult_i, t_i), dd = distancia(tof_der, ult_d, t_d);
+  dbg_di = di; dbg_dd = dd;
   if (di && dd) {
+    dbg_accion = "ATAQUE";
     mover(POT_ATAQUE, POT_ATAQUE);
   } else if (di) {
+    dbg_accion = "RIVAL A LA IZQ";
     mover(POT_GIRO * 0.3f, POT_GIRO);  // está a la izquierda
   } else if (dd) {
+    dbg_accion = "RIVAL A LA DER";
     mover(POT_GIRO, POT_GIRO * 0.3f);  // está a la derecha
   } else {
     // 3. Búsqueda: girar sobre sí mismo
+    dbg_accion = "BUSQUEDA";
     mover(POT_BUSQUEDA, -POT_BUSQUEDA);
   }
 }
