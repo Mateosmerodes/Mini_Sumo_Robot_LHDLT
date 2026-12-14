@@ -1,7 +1,7 @@
 """Genera la PCB v2 (robot_sumo.kicad_pcb) a partir de design.py.
 
 Placa de 76 × 80 mm, 2 capas, todo de agujero pasante. Delante (arriba en la imagen) los conectores
-de los sensores; en el centro la ESP32; a los lados los dos drivers con sus clemas de motor;
+de los sensores; en el centro la ESP32 (DevKit de 38 pines); a los lados los dos drivers con sus clemas de motor;
 detrás la batería (izquierda) y el regulador y el módulo de arranque (derecha).
 Coloca los componentes y la serigrafía; el rutado lo hace autoroute.py (Freerouting).
 Coordenadas en mm de la hoja de KiCad: la placa va de (100, 100) a (176, 180). Y crece hacia atrás.
@@ -21,9 +21,10 @@ FP_LOCAL = {'Sumo': os.path.join(HERE, '..', 'lib', 'Sumo.pretty')}
 OUT = os.path.join(HERE, '..', design.PROJECT + '.kicad_pcb')
 
 X0, Y0, X1, Y1, RADIO = 100.0, 100.0, 176.0, 180.0, 3.0
-DEVKIT = (126.57, 113.0)            # pin J1-1 de la DevKit (fila J3 en x + 22,86)
-FILA_J3 = DEVKIT[0] + 22.86
+DEVKIT = (125.3, 113.0)             # pin 3V3 de la DevKit de 38 pines (fila derecha en x + 25,4)
+FILA_J3 = DEVKIT[0] + 25.4
 CX = (DEVKIT[0] + FILA_J3) / 2      # eje de la placa = 138
+RX = CX - 1.0                       # columna de resistencias, 1 mm a la izquierda: su referencia no pisa los nombres de la fila derecha
 
 
 def P(x, y):
@@ -38,10 +39,10 @@ COLOCACION = {
     'C6': (112.0, 113.0, 0), 'C7': (162.5, 113.0, 0),
     # --- centro: ESP32 y, debajo de ella (componentes bajos), las resistencias de señal
     'U2': (DEVKIT[0], DEVKIT[1], 0),
-    'R4': (CX + 5.08, 118.0, 180), 'R5': (CX + 5.08, 122.0, 180),   # pull-ups I2C (SDA/SCL a la izquierda)
-    'R3': (CX - 5.08, 126.0, 0),                                  # STBY a GND
-    'R6': (CX - 5.08, 130.0, 0), 'R7': (CX - 5.08, 134.0, 0),     # pull-downs del ST4RT
-    'R1': (CX - 5.08, 140.0, 0), 'R2': (CX - 5.08, 144.0, 0),     # divisor de batería
+    'R4': (RX + 5.08, 118.0, 180), 'R5': (RX + 5.08, 122.0, 180),   # pull-ups I2C (SDA/SCL a la izquierda)
+    'R3': (RX - 5.08, 126.0, 0),                                  # STBY a GND
+    'R6': (RX - 5.08, 130.0, 0), 'R7': (RX - 5.08, 134.0, 0),     # pull-downs del ST4RT
+    'R1': (RX - 5.08, 140.0, 0), 'R2': (RX - 5.08, 144.0, 0),     # divisor de batería
     'C3': (CX - 2.5, 149.0, 0),
     # --- lados: drivers (la fila de control mira a la ESP32) y clemas de los motores
     'U3': (110.5, 129.0, 0), 'U4': (165.5, 129.0, 0),
@@ -65,7 +66,7 @@ ROTULOS = [  # (texto, x, y, tamaño, ángulo)
     ('BATERIA 2S', 107.0, 178.6, 0.9, 0), ('F1 · FUSIBLE 7,5 A', 109.5, 154.0, 0.9, 0),
     ('U1 · REGULADOR 5 V', 163.0, 154.0, 0.8, 0), ('J8 · ARRANQUE ST4RT', 160.8, 175.4, 0.8, 0),
     ('U3 · DRIVER IZQ', 110.5, 141.0, 1.0, 0), ('U4 · DRIVER DER', 165.5, 141.0, 1.0, 0),
-    ('U2 · ESP32-S3-DevKitC-1', CX, 110.0, 1.0, 0), ('USB', CX, 175.6, 0.9, 0),
+    ('U2 · ESP32 DevKit 38 pines', CX, 110.0, 1.0, 0), ('USB', CX, 169.0, 0.9, 0),
     ('LHDT · LOS HOMBRES DE LAS TABERNAS', CX, 178.2, 0.8, 0),
 ]
 # nombre de cada pin de las tiras: ref -> lista (pin 1 primero)
@@ -92,9 +93,9 @@ PRERUTADO = [
     ('+3V3', 0.5, pcbnew.B_Cu, [(DEVKIT[0], DEVKIT[1]), (DEVKIT[0] + 2.4, 110.6), (148.0, 110.6),
                                 (151.5, 107.1), (151.5, 103.5)]),
     # I2C de las pull-ups (entre las filas) al sensor de distancia izquierdo, por la cara superior
-    ('I2C_SDA', 0.4, pcbnew.F_Cu, [(CX - 5.08, 118.0), (CX - 5.08, 111.0), (131.1, 109.2), (114.5, 109.2),
+    ('I2C_SDA', 0.4, pcbnew.F_Cu, [(RX - 5.08, 118.0), (RX - 5.08, 111.0), (130.1, 109.2), (114.5, 109.2),
                                    (113.12, 107.8), (113.12, 103.5)]),
-    ('I2C_SCL', 0.4, pcbnew.F_Cu, [(CX - 5.08, 122.0), (131.0, 120.1), (131.0, 112.0), (129.6, 110.6),
+    ('I2C_SCL', 0.4, pcbnew.F_Cu, [(RX - 5.08, 122.0), (130.0, 120.1), (130.0, 112.0), (128.6, 110.6),
                                    (112.0, 110.6), (110.58, 109.2), (110.58, 103.5)]),
 ]
 
@@ -202,7 +203,7 @@ def main():
     tb.SetTitle(design.TITLE)
     tb.SetCompany(design.COMPANY)
     tb.SetRevision(design.REV)
-    tb.SetDate('2026-11-23')
+    tb.SetDate('2026-12-14')
 
     nets = {}
     for p in design.parts:
@@ -273,9 +274,9 @@ def main():
             (X1 - i - c, Y1 - i), (X0 + i + c, Y1 - i), (X0 + i, Y1 - i - c), (X0 + i, Y0 + i + c)]
     zona(board, nets['GND'], pcbnew.B_Cu, rect, 'GND_inferior')
     zona(board, nets['GND'], pcbnew.F_Cu, rect, 'GND_superior')
-    # Sin cobre bajo la antena de la ESP32 (sobresale por delante de su placa)
+    # Sin relleno de cobre bajo la antena de la ESP32 (extremo delantero de la DevKit, entre las filas)
     ax, ay = DEVKIT
-    sin_cobre(board, [(ax + 2.0, Y0 + 0.5), (ax + 20.9, Y0 + 0.5), (ax + 20.9, ay - 1.0), (ax + 2.0, ay - 1.0)],
+    sin_cobre(board, [(ax + 1.5, Y0 + 0.5), (ax + 23.9, Y0 + 0.5), (ax + 23.9, ay + 1.6), (ax + 1.5, ay + 1.6)],
               'antena_ESP32')
 
     for s, x, y, size, ang in ROTULOS:

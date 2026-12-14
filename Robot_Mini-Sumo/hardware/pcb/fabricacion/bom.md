@@ -19,6 +19,6 @@
 | 1 | 33k | R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal | R2 | Resistencia 1/4 W |
 | 2 | 4.7k | R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal | R4, R5 | Resistencia 1/4 W |
 | 1 | LM2940CT-5.0 | TO-220-3_Vertical | U1 | LM2940CT-5.0 (TO-220). Mismo patillaje que un 7805 |
-| 1 | ESP32-S3-DevKitC-1 | ESP32-S3-DevKitC-1_Zocalo | U2 | ESP32-S3-DevKitC-1 + 2 tiras hembra 1×22 de 2,54 mm |
+| 1 | ESP32 DevKit 38p | ESP32_DevKit_38p_Zocalo | U2 | ESP32 DevKit 38 pines (ESP32-WROOM-32, CP2102, USB-C) + 2 tiras hembra 1×19 de 2,54 mm |
 | 1 | TB6612FNG | TB6612FNG_Modulo | U3 | Módulo TB6612FNG (SparkFun ROB-14450 o clon con el mismo patillaje) + 2 tiras hembra 1×8 |
 | 1 | TB6612FNG | TB6612FNG_Modulo_Girado | U4 | Módulo TB6612FNG (SparkFun ROB-14450 o clon con el mismo patillaje) + 2 tiras hembra 1×8 |

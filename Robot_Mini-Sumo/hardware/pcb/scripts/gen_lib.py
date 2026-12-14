@@ -1,5 +1,5 @@
 """Genera la librería propia del proyecto (formato KiCad 7, se abre también con KiCad 8 y 9):
-    hardware/pcb/lib/Sumo.kicad_sym   símbolos: ESP32-S3-DevKitC-1 y módulo TB6612FNG
+    hardware/pcb/lib/Sumo.kicad_sym   símbolos: ESP32 DevKit de 38 pines y módulo TB6612FNG
     hardware/pcb/lib/Sumo.pretty/     huellas: zócalos de los dos módulos, con el nombre de cada pin serigrafiado
 """
 import os
@@ -10,14 +10,17 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', 'lib', 'Sumo.kicad_sym')
 OUT_FP = os.path.join(HERE, '..', 'lib', 'Sumo.pretty')
 
-# ESP32-S3-DevKitC-1 (guía de usuario de Espressif v1.1): filas J1 y J3, de la antena (pin 1) al USB (pin 22)
-DEVKIT_J1 = ['3V3', '3V3', 'RST', 'IO4', 'IO5', 'IO6', 'IO7', 'IO15', 'IO16', 'IO17', 'IO18', 'IO8',
-             'IO3', 'IO46', 'IO9', 'IO10', 'IO11', 'IO12', 'IO13', 'IO14', '5V', 'GND']
-DEVKIT_J3 = ['GND', 'IO43', 'IO44', 'IO1', 'IO2', 'IO42', 'IO41', 'IO40', 'IO39', 'IO38', 'IO37',
-             'IO36', 'IO35', 'IO0', 'IO45', 'IO48', 'IO47', 'IO21', 'IO20', 'IO19', 'GND', 'GND']
-DEVKIT_FILAS = 22.86          # distancia entre filas (0,9")
-DEVKIT_PLACA = (-1.27, -1.2, 24.13, 61.5)   # contorno de la DevKit respecto al pin J1-1
-DEVKIT_ANTENA = (2.5, -7.0, 20.4, -1.2)
+# ESP32 DevKit clásico de 38 pines (ESP32-WROOM-32, CP2102, USB-C), mirado por arriba con la ANTENA
+# delante y el USB detrás. Nombres tal como vienen serigrafiados en la placa del equipo (foto 14/12/2026).
+# Fila izquierda (pines 1–19) y fila derecha (pines 20–38), de la antena al USB.
+# SP = GPIO36 y SN = GPIO39 (solo entrada). SD2, SD3, CMD, CLK, SD0 y SD1 son la memoria flash: no se tocan.
+DEVKIT_J1 = ['3V3', 'EN', 'SP', 'SN', 'G34', 'G35', 'G32', 'G33', 'G25', 'G26', 'G27', 'G14', 'G12',
+             'GND', 'G13', 'SD2', 'SD3', 'CMD', 'V5']
+DEVKIT_J3 = ['GND', 'G23', 'G22', 'TXD', 'RXD', 'G21', 'GND', 'G19', 'G18', 'G5', 'G17', 'G16', 'G4',
+             'G0', 'G2', 'G15', 'SD1', 'SD0', 'CLK']
+DEVKIT_FILAS = 25.40          # distancia entre filas (1"), medida en la foto: 10 pasos de 2,54 mm
+DEVKIT_PLACA = (-1.45, -4.0, 26.85, 48.9)   # contorno de la DevKit respecto al pin 3V3 (≈ 28,3 × 52,9 mm)
+DEVKIT_ANTENA = (1.5, -4.0, 23.9, 1.6)      # antena del ESP32-WROOM-32: entre las filas, en el extremo delantero
 
 # Módulo TB6612FNG, patillaje de SparkFun ROB-14450 (sacado de sus ficheros Eagle, CC BY-SA):
 # fila de potencia JP1 (pines 1–8) y fila de control JP2 (pines 9–16), separadas 15,24 mm.
@@ -59,9 +62,11 @@ def simbolo(nombre, ref, fp, desc, cuerpo, pines, alto):
 def tipo_devkit(nombre, num):
     if nombre == '3V3':
         return 'power_out' if num == 1 else 'passive'   # dos salidas unidas darían error en el ERC
-    if nombre in ('5V', 'GND'):
+    if nombre in ('V5', 'GND'):
         return 'power_in'
-    return 'input' if nombre == 'RST' else 'bidirectional'
+    if nombre in ('SP', 'SN', 'G34', 'G35'):
+        return 'input'
+    return 'input' if nombre == 'EN' else 'bidirectional'
 
 
 def sym_devkit():
@@ -69,13 +74,12 @@ def sym_devkit():
     top = (n - 1) * paso / 2
     L, R = -15.24, 15.24
     pines = [pin(tipo_devkit(nm, i + 1), L, top - i * paso, 0, nm, str(i + 1)) for i, nm in enumerate(DEVKIT_J1)]
-    pines += [pin(tipo_devkit(nm, 23 + i), R, top - i * paso, 180, nm, str(23 + i)) for i, nm in enumerate(DEVKIT_J3)]
+    pines += [pin(tipo_devkit(nm, n + 1 + i), R, top - i * paso, 180, nm, str(n + 1 + i)) for i, nm in enumerate(DEVKIT_J3)]
     cuerpo = [rect(L + 2.54, top + 2.54, R - 2.54, -top - 2.54),
-              [S('text'), 'J1', [S('at'), -7.62, top + 1.27, 0], font()],
-              [S('text'), 'J3', [S('at'), 7.62, top + 1.27, 0], font()],
               [S('text'), 'ANTENA arriba - USB abajo', [S('at'), 0, 0, 900], font()]]
-    return simbolo('ESP32-S3-DevKitC-1', 'U', 'Sumo:ESP32-S3-DevKitC-1_Zocalo',
-                   'Placa ESP32-S3-DevKitC-1 completa, enchufada en dos tiras hembra 1x22', cuerpo, pines, top + 2.54)
+    return simbolo('ESP32_DevKit_38p', 'U', 'Sumo:ESP32_DevKit_38p_Zocalo',
+                   'Placa ESP32 DevKit de 38 pines (ESP32-WROOM-32) completa, enchufada en dos tiras hembra 1x19',
+                   cuerpo, pines, top + 2.54)
 
 
 def sym_tb6612():
@@ -126,28 +130,29 @@ def huella(nombre, descr, ref_xy, items):
 
 
 def fp_devkit():
-    """Origen en el pin J1-1. Dos tiras hembra 1×22 enteras. El nombre de cada pin usado va
-    serigrafiado por fuera de las filas (se lee al soldar, antes de pinchar la DevKit)."""
+    """Origen en el pin 3V3 (fila izquierda, delante). Dos tiras hembra 1×19 enteras. El nombre de cada pin usado va
+    serigrafiado por dentro de las filas (se lee al soldar, antes de pinchar la DevKit)."""
     import design
     paso, fx = 2.54, DEVKIT_FILAS
     usados = {int(k) for k in design.esp}
     items = []
-    for x, nombres, off in ((0.0, DEVKIT_J1, 0), (fx, DEVKIT_J3, 22)):
-        items += fp_rect(x - 1.27, -1.27, x + 1.27, 21 * paso + 1.27, 'F.SilkS', 0.15)
-        items += fp_rect(x - 1.5, -1.5, x + 1.5, 21 * paso + 1.5, 'F.CrtYd', 0.05)
+    n = len(DEVKIT_J1)
+    for x, nombres, off in ((0.0, DEVKIT_J1, 0), (fx, DEVKIT_J3, n)):
+        items += fp_rect(x - 1.27, -1.27, x + 1.27, (n - 1) * paso + 1.27, 'F.SilkS', 0.15)
+        items += fp_rect(x - 1.5, -1.5, x + 1.5, (n - 1) * paso + 1.5, 'F.CrtYd', 0.05)
         for i, nm in enumerate(nombres):
             items.append(pad(i + 1 + off, x, i * paso, cuadrado=(i + off == 0)))
             if i + 1 + off in usados:
-                lado = -1 if off == 0 else 1
+                lado = 1 if off == 0 else -1     # por dentro de las filas: por fuera chocarían con los drivers
                 items.append(fp_text('user', nm, x + lado * 1.8, i * paso, 'F.SilkS', 0.9,
-                                     justify='right' if off == 0 else 'left'))
+                                     justify='left' if off == 0 else 'right'))
     x0, y0, x1, y1 = DEVKIT_PLACA
     items += fp_rect(x0, y0, x1, y1, 'F.Fab', 0.1)
     items += fp_rect(*DEVKIT_ANTENA, 'F.Fab', 0.1)
-    items.append(fp_text('user', 'ANTENA', fx / 2, -4.0, 'F.Fab', 1.0))
-    items.append(fp_text('user', 'ESP32-S3-DevKitC-1 (USB hacia atras)', fx / 2, y1 / 2, 'F.Fab', 1.2, 90))
-    return huella('ESP32-S3-DevKitC-1_Zocalo',
-                  'Zócalo ESP32-S3-DevKitC-1: dos tiras hembra 1x22 de 2,54 mm, filas a 22,86 mm',
+    items.append(fp_text('user', 'ANTENA', fx / 2, -1.2, 'F.Fab', 1.0))
+    items.append(fp_text('user', 'ESP32 DevKit 38 pines (USB hacia atras)', fx / 2, y1 / 2, 'F.Fab', 1.2, 90))
+    return huella('ESP32_DevKit_38p_Zocalo',
+                  'Zócalo ESP32 DevKit 38 pines (ESP32-WROOM-32): dos tiras hembra 1x19 de 2,54 mm, filas a 25,4 mm',
                   (fx / 2, y1 / 2 - 14), items)
 
 

@@ -6,7 +6,7 @@ Robot mini-sumo autónomo (10 × 10 cm, < 500 g) para **Tecnología Eléctrica**
 
 ## Diseño actual: v2 básico (23/11/2026)
 
-Robot sencillo para cumplir: **2 motores N20**, **ESP32-S3-DevKitC-1**, **2 sensores de distancia VL53L0X**, **2 sensores de suelo QRE1113**, batería LiPo 2S y el **módulo de arranque ST4RT** del profesor. Placa propia de **agujero pasante**, con los módulos enchufados y todo rotulado en la serigrafía.
+Robot sencillo para cumplir: **2 motores N20**, **ESP32 DevKit de 38 pines** (ESP32-WROOM-32; hasta el 14/12/2026 una ESP32-S3-DevKitC-1), **2 sensores de distancia VL53L0X**, **2 sensores de suelo QRE1113**, batería LiPo 2S y el **módulo de arranque ST4RT** del profesor. Placa propia de **agujero pasante**, con los módulos enchufados y todo rotulado en la serigrafía.
 
 Nada está montado ni probado todavía.
 
@@ -34,6 +34,7 @@ cd hardware/pcb/scripts
 python3 gen_lib.py && python3 gen_pro.py && python3 gen_sch.py   # librería, proyecto y esquemático
 python3 gen_pcb.py                                               # coloca componentes (BORRA el rutado)
 python3 autoroute.py freerouting-1.9.0.jar 150                   # rutado con Freerouting 1.9 (Java)
+python3 remate_gnd.py                                            # une al plano los pads de GND que queden aislados
 python3 drc.py && python3 paridad.py                             # DRC y esquemático = placa
 ./fabricacion.sh                                                 # Gerber, BOM y PDF
 ```
