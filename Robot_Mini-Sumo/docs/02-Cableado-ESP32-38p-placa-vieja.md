@@ -1,6 +1,6 @@
 # ESP32 de 38 pines en la placa v2 vieja (con cables, sin placa nueva)
 
-LHDT · Los Hombres de las Tabernas · 14/12/2026. Solución de urgencia: **19 cables Dupont macho-hembra**.
+LHDT · Los Hombres de las Tabernas · 14/12/2026. Solución de urgencia: **20 cables Dupont macho-hembra**.
 La **hembra** va al pin de la ESP32 nueva y el **macho** al agujero del zócalo viejo (las tiras hembra 1×22 de la placa).
 
 El firmware es el de siempre con el `pines.h` nuevo (ESP32 Dev Module). Ya está en `firmware-v2/` y en el PR 13: **no hay que tocar nada más**.
@@ -48,3 +48,5 @@ Los demás agujeros del zócalo viejo se quedan **vacíos**.
 - Antes de nada, **sin batería**, medid con el polímetro que no hay corto entre 3V3–GND, 5V–GND y VBAT–GND en la placa vieja (la ESP32 anterior murió en corto). Y que el cable rojo de la batería va al "+" de la XT30.
 - Primera prueba: solo USB, sin batería, programa `prueba_hardware_v2` y Monitor Serie a 115200. Después la batería con las ruedas en el aire.
 - Revisad cada cable dos veces: un cable de 5 V (V5) en un pin que no toca puede romper la ESP32 nueva. **V5 solo al agujero 21 (5V) de la fila izquierda; 3V3 solo al agujero 1.**
+
+![Dibujo del cableado](img/cableado_ESP32_38p_placa_vieja.png)
