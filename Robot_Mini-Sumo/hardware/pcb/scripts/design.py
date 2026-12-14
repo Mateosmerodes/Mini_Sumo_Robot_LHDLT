@@ -1,7 +1,7 @@
 """Circuito de la placa v2 «básica» (fuente única de verdad).
 
 Robot de 2 motores. Todo es de agujero pasante (THT) para soldarlo a mano:
-módulos enchufados en tiras de pines (ESP32-S3-DevKitC-1 y dos TB6612FNG),
+módulos enchufados en tiras de pines (ESP32 DevKit de 38 pines y dos TB6612FNG),
 resistencias de 1/4 W, condensadores cerámicos de disco y electrolíticos,
 regulador en TO-220. Los sensores de suelo (QRE1113) y de distancia (VL53L0X)
 son los módulos que ya tiene el equipo, conectados por cable a tiras de pines.
@@ -13,7 +13,7 @@ gen_sch.py, gen_pcb.py y gen_bom.py leen este fichero.
 PROJECT = 'robot_sumo'
 TITLE = 'Robot Mini-Sumo LHDT · Placa basica'
 COMPANY = 'LHDT · Los Hombres de las Tabernas'
-REV = 'v2.0'
+REV = 'v2.1'
 
 # Huellas THT (librerías estándar de KiCad)
 R_THT = 'Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal'
@@ -70,38 +70,49 @@ add('D1', 'Diode:1N5819', '1N5819', 'Diode_THT:D_DO-41_SOD81_P10.16mm_Horizontal
     {'1': 'V5_ESP', '2': '+5V'}, G, 'Diodo Schottky 1N5819 (DO-41)')
 # (Sin LED propio: la DevKit ya trae el suyo de alimentación.)
 
-# ---------------------------------------------------------------- 3. ESP32-S3-DevKitC-1
-# Placa completa pinchada en dos tiras hembra 1×22 de 2,54 mm (filas a 22,86 mm).
-# Pines del símbolo: 1–22 = fila J1 de la DevKit, 23–44 = fila J3 (pin 23 = J3-1).
-# La DevKit hace los 3,3 V con su propio regulador y los da por J1-1/J1-2 para los sensores.
-G = '3. ESP32-S3-DevKitC-1'
-DEVKIT_J1 = {   # pin de la fila J1 -> red   (GPIO en el comentario)
-    1: '+3V3', 2: '+3V3',
-    4: 'LINEA_IZQ',             # IO4  (ADC)
-    5: 'XSHUT_IZQ',             # IO5
-    16: 'VBAT_SENSE',           # IO10 (ADC)
-    17: 'MI_PWM', 18: 'MI_IN1', 19: 'MI_IN2',   # IO11, IO12, IO13: motor izquierdo
-    20: 'MOT_STBY',             # IO14: activa los dos drivers
-    10: 'ST_START', 11: 'ST_KILL',              # IO17, IO18: módulo de arranque
-    21: 'V5_ESP', 22: 'GND',
+# ---------------------------------------------------------------- 3. ESP32 DevKit de 38 pines
+# Placa ESP32 DevKit clásica (ESP32-WROOM-32, CP2102, USB-C) pinchada en dos tiras hembra 1×19 de 2,54 mm
+# (filas a 25,4 mm). Sustituye a la ESP32-S3-DevKitC-1 (2×22) desde la revisión v2.1 (14/12/2026).
+# Pines del símbolo: 1–19 = fila izquierda (3V3 … V5), 20–38 = fila derecha (GND … CLK), de la antena al USB.
+# Reglas del ESP32 clásico seguidas al elegir pines:
+#   - GPIO34, 35, 36 (SP) y 39 (SN) solo son entradas: sensores de suelo, batería y START del ST4RT.
+#   - Las lecturas analógicas van en el ADC1 (GPIO32–39): el ADC2 no funciona con la WiFi encendida.
+#   - No se usan los pines de la flash (GPIO6–11: CLK, SD0–SD3, CMD) ni los de arranque (GPIO0, 2, 5, 12, 15)
+#     ni el puerto serie del USB (GPIO1 TXD, GPIO3 RXD).
+#   - MOT_STBY en GPIO33, que no da pulsos al arrancar; R3 lo deja a 0 hasta que el programa lo active.
+# La DevKit hace los 3,3 V con su propio regulador (AMS1117) y los da por su pin 3V3 para los sensores.
+G = '3. ESP32 DevKit 38 pines'
+DEVKIT_J1 = {   # pin de la fila izquierda -> red   (GPIO en el comentario)
+    1: '+3V3',
+    3: 'LINEA_IZQ',             # SP = GPIO36 (ADC1, solo entrada)
+    4: 'LINEA_DER',             # SN = GPIO39 (ADC1, solo entrada)
+    5: 'VBAT_SENSE',            # GPIO34 (ADC1, solo entrada)
+    6: 'ST_START',              # GPIO35 (solo entrada; pull-down R6)
+    7: 'XSHUT_IZQ',             # GPIO32
+    8: 'MOT_STBY',              # GPIO33: activa los dos drivers
+    9: 'MI_PWM', 10: 'MI_IN1', 11: 'MI_IN2',    # GPIO25, 26, 27: motor izquierdo
+    14: 'GND',
+    19: 'V5_ESP',               # V5: entrada de 5 V de la DevKit (por D1)
 }
-DEVKIT_J3 = {
+DEVKIT_J3 = {   # pin de la fila derecha (1 = GND delantero) -> red
     1: 'GND',
-    4: 'LINEA_DER',             # IO1  (ADC)
-    5: 'XSHUT_DER',             # IO2
-    8: 'I2C_SCL', 9: 'I2C_SDA', # IO40, IO39
-    16: 'MD_IN2', 17: 'MD_PWM', 18: 'MD_IN1',   # IO48, IO47, IO21: motor derecho
-    21: 'GND', 22: 'GND',
+    2: 'XSHUT_DER',             # GPIO23
+    3: 'I2C_SCL',               # GPIO22 (SCL por defecto del ESP32)
+    6: 'I2C_SDA',               # GPIO21 (SDA por defecto del ESP32)
+    7: 'GND',
+    8: 'MD_PWM', 9: 'MD_IN1',   # GPIO19, GPIO18: motor derecho
+    11: 'MD_IN2',               # GPIO17
+    13: 'ST_KILL',              # GPIO4 (pull-down R7)
 }
 GPIO = {  # para el firmware y la documentación
-    'LINEA_IZQ': 4, 'XSHUT_IZQ': 5, 'VBAT_SENSE': 10, 'MI_PWM': 11, 'MI_IN1': 12, 'MI_IN2': 13,
-    'MOT_STBY': 14, 'ST_START': 17, 'ST_KILL': 18, 'LINEA_DER': 1, 'XSHUT_DER': 2,
-    'I2C_SCL': 40, 'I2C_SDA': 39, 'MD_IN2': 48, 'MD_PWM': 47, 'MD_IN1': 21,
+    'LINEA_IZQ': 36, 'LINEA_DER': 39, 'VBAT_SENSE': 34, 'ST_START': 35, 'XSHUT_IZQ': 32, 'MOT_STBY': 33,
+    'MI_PWM': 25, 'MI_IN1': 26, 'MI_IN2': 27, 'XSHUT_DER': 23, 'I2C_SCL': 22, 'I2C_SDA': 21,
+    'MD_PWM': 19, 'MD_IN1': 18, 'MD_IN2': 17, 'ST_KILL': 4,
 }
 esp = {str(k): v for k, v in DEVKIT_J1.items()}
-esp.update({str(22 + k): v for k, v in DEVKIT_J3.items()})
-add('U2', 'Sumo:ESP32-S3-DevKitC-1', 'ESP32-S3-DevKitC-1', 'Sumo:ESP32-S3-DevKitC-1_Zocalo', esp, G,
-    'ESP32-S3-DevKitC-1 + 2 tiras hembra 1×22 de 2,54 mm')
+esp.update({str(19 + k): v for k, v in DEVKIT_J3.items()})
+add('U2', 'Sumo:ESP32_DevKit_38p', 'ESP32 DevKit 38p', 'Sumo:ESP32_DevKit_38p_Zocalo', esp, G,
+    'ESP32 DevKit 38 pines (ESP32-WROOM-32, CP2102, USB-C) + 2 tiras hembra 1×19 de 2,54 mm')
 R('R3', '100k', 'MOT_STBY', 'GND', G)   # motores parados mientras arranca la ESP32
 
 # ---------------------------------------------------------------- 4 y 5. Drivers de motor

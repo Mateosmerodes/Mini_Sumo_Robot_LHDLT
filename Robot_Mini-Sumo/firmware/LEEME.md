@@ -1,6 +1,7 @@
 # Cargar el código en la ESP32 (Arduino IDE)
 
-Robot v2 de LHDT · Los Hombres de las Tabernas. Placa: **ESP32-S3-DevKitC-1 N16R8**.
+Robot v2 de LHDT · Los Hombres de las Tabernas. Placa: **ESP32 DevKit de 38 pines** (ESP32-WROOM-32, CP2102, USB-C),
+sobre la PCB v2.1. (Hasta el 14/12/2026 era una ESP32-S3-DevKitC-1; los pines han cambiado, ver `pines.h`.)
 
 Hay dos programas. Se cargan **por orden**:
 
@@ -23,21 +24,15 @@ Los dos compilan sin errores ni avisos con `arduino-cli` y el paquete `esp32` 4.
    No confundir con "Arduino ESP32 Boards", que es otro.
 4. La librería de los sensores de distancia (**VL53L0X de Pololu**) ya va dentro de cada carpeta
    (`VL53L0X.h` y `VL53L0X.cpp`): **no hace falta instalar ninguna librería**.
-5. Elige la placa: **Herramientas → Placa → esp32 → ESP32S3 Dev Module**.
-6. En el menú **Herramientas**, deja así estas opciones (el resto como venga):
-
-   | Opción | Valor |
-   |---|---|
-   | USB CDC On Boot | **Enabled** (si no, el Monitor Serie no muestra nada) |
-   | Flash Size | 16MB (128Mb) |
-   | PSRAM | OPI PSRAM |
-   | Upload Mode | UART0 / Hardware CDC |
+5. Elige la placa: **Herramientas → Placa → esp32 → ESP32 Dev Module** (la ESP32 clásica, no la S3).
+6. En el menú **Herramientas** deja el resto como venga (Flash Size 4MB, Upload Speed 921600; si la carga
+   falla, baja Upload Speed a 115200).
 
 ## 2. Conectar y cargar
 
-1. La DevKit tiene **dos USB-C**. Usa el que pone **USB** (el USB nativo del ESP32-S3), no el que pone UART/COM.
-   (Con el de UART también se carga, pero entonces hay que poner "USB CDC On Boot: Disabled" para ver los mensajes.)
-2. **Herramientas → Puerto**: elige el que aparece al enchufar (COMx en Windows, /dev/ttyACM0 en Linux).
+1. La DevKit tiene **un solo USB-C** (chip CP2102). Si el PC no ve ningún puerto, instala el driver
+   "CP210x USB to UART Bridge" de Silicon Labs (en Windows suele hacer falta; en Linux ya viene).
+2. **Herramientas → Puerto**: elige el que aparece al enchufar (COMx en Windows, /dev/ttyUSB0 en Linux).
 3. Abre la carpeta del programa (Archivo → Abrir → `prueba_hardware_v2/prueba_hardware_v2.ino`). Los `.h` de la carpeta se abren solos como pestañas.
 4. Pulsa **Subir** (la flecha →).
 
@@ -46,10 +41,8 @@ mantén pulsado **BOOT**, pulsa y suelta **RST**, suelta **BOOT** y vuelve a pul
 Cuando termine, pulsa **RST** una vez para que arranque el programa.
 En este modo el puerto puede cambiar de número: vuelve a elegirlo en Herramientas → Puerto.
 
-**Si el Monitor Serie no muestra nada:**
-1. Tras subir, pulsa **RST** en la DevKit. Luego **cierra y vuelve a abrir** el Monitor Serie (al reiniciar, el USB se desconecta un momento).
-2. Si sigue sin salir nada, usa el **otro USB-C (UART/COM)**, pon **USB CDC On Boot: Disabled**, vuelve a subir y elige el puerto nuevo (en Linux `/dev/ttyUSB0` o `/dev/ttyACM1`).
-3. En Linux, si el puerto se "pierde", el programa ModemManager puede estar interfiriendo: `sudo systemctl stop ModemManager`.
+**Si el Monitor Serie no muestra nada:** comprueba que está a **115200** baudios y pulsa **EN/RST** en la DevKit.
+En Linux, si el puerto se "pierde", el programa ModemManager puede estar interfiriendo: `sudo systemctl stop ModemManager`.
 
 ## 3. Prueba de hardware (con el robot levantado)
 
@@ -130,10 +123,22 @@ Protecciones:
 Valores para ajustar en pruebas (están arriba del todo en `sumo_lhdt_v2.ino`, marcados "A AJUSTAR"):
 `POT_ATAQUE`, `POT_GIRO`, `POT_BUSQUEDA`, `T_ATRAS_MS`, `T_GIRO_MS`, `FACTOR_BLANCO`, `UMBRAL_FIJO_MV`.
 
-### Nota sobre el LED RGB de la DevKit
+### Pines de la ESP32 DevKit de 38 pines (placa v2.1)
 
-En muchas DevKitC-1 N16R8 el LED RGB está en el GPIO48, que esta placa usa para el motor derecho (`MD_IN2`).
-Es normal que el LED parpadee o cambie de color cuando se mueve ese motor. No afecta.
+| Función | GPIO | Pin en la DevKit |
+|---|---|---|
+| Motor izq PWM / IN1 / IN2 | 25 / 26 / 27 | G25 / G26 / G27 |
+| Motor der PWM / IN1 / IN2 | 19 / 18 / 17 | G19 / G18 / G17 |
+| STBY de los drivers | 33 | G33 |
+| Suelo izq / der (analógico) | 36 / 39 | SP / SN |
+| Batería (analógico) | 34 | G34 |
+| I2C SDA / SCL | 21 / 22 | G21 / G22 |
+| XSHUT izq / der | 32 / 23 | G32 / G23 |
+| ST4RT START / KILL | 35 / 4 | G35 / G4 |
+
+Las lecturas analógicas van en el ADC1 (GPIO32–39) porque el ADC2 no funciona con la WiFi encendida.
+No se usan los pines de la flash (CLK, SD0–SD3, CMD) ni los que deciden el arranque (G0, G2, G5, G12, G15).
+El botón **BOOT** sigue siendo el GPIO0, así que el arranque de práctica funciona igual.
 
 ## Si cambias un pin
 

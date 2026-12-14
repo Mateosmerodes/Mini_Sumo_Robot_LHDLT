@@ -1,8 +1,8 @@
 // sumo_lhdt_v2.ino — firmware básico del robot mini-sumo v2 (LHDT · Los Hombres de las Tabernas)
 //
-// Placa: ESP32-S3-DevKitC-1 + 2 × TB6612FNG + 2 × VL53L0X + 2 × QRE1113 + módulo de arranque ST4RT.
+// Placa: ESP32 DevKit 38 pines (ESP32-WROOM-32) + 2 × TB6612FNG + 2 × VL53L0X + 2 × QRE1113 + módulo de arranque ST4RT.
 // Compilar con Arduino IDE (o arduino-cli), paquete de placas "esp32" de Espressif (3.x o 4.x)
-// La librería "VL53L0X" de Pololu va incluida en esta carpeta. Placa en el IDE: "ESP32S3 Dev Module", "USB CDC On Boot: Enabled".
+// La librería "VL53L0X" de Pololu va incluida en esta carpeta. Placa en el IDE: "ESP32 Dev Module".
 // Compilado sin errores ni avisos con arduino-cli y el core esp32 4.0.0 (13/12/2026).
 // Antes de cargar este programa, pasa la prueba de hardware: firmware/prueba_hardware_v2/.
 //

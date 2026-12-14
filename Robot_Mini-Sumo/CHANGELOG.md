@@ -2,6 +2,14 @@
 
 Nada de lo indicado está probado en un robot físico.
 
+## 2026-12-14 · Placa v2.1: ESP32 DevKit de 38 pines
+
+- La ESP32-S3-DevKitC-1 se estropeó; se cambia por una **ESP32 DevKit clásica de 38 pines** (ESP32-WROOM-32, CP2102, USB-C).
+- Nueva huella `ESP32_DevKit_38p_Zocalo`: 2 tiras hembra 1×19, filas a 25,4 mm, nombre de cada pin usado serigrafiado por dentro de las filas.
+- Nuevo mapa de pines (ADC1 para suelo y batería, sin pines de flash ni de arranque): ver `docs/01-Diseno-v2-basico.md` y `firmware/*/pines.h`.
+- Placa re-rutada con Freerouting 1.9 (`scripts/remate_gnd.py` une al plano un pad de GND que quedaba aislado). Mismo tamaño (76 × 80 mm), mismos drivers, regulador, conectores y serigrafía del equipo. DRC 0 errores, 0 sin rutar; esquemático y placa iguales pin a pin (129 pads).
+- Firmware: los tres programas compilan para la placa "ESP32 Dev Module" (core esp32 4.0.0). Guía `firmware/LEEME.md` actualizada (un solo USB-C, driver CP210x).
+
 ## 2026-12-13 · Firmware listo para cargar
 
 - Guía paso a paso para Arduino IDE: `firmware/LEEME.md`.
