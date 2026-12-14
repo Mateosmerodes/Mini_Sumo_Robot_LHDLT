@@ -149,4 +149,7 @@ del programa). Si cambias uno, cambia los dos y también `hardware/pcb/scripts/d
    La barra elige la velocidad (100 % = tope del 85 %). Espacio para parar. La página muestra la batería.
 5. Si sueltas la tecla o se corta el WiFi, el robot se para solo en 0,3 s.
 
-No usa los sensores. Para volver a combatir, sube otra vez `sumo_lhdt_v2`.
+Funciona **sin cable**: después de subirlo, desenchufa el USB y deja solo la batería.
+La página muestra en directo la batería, los sensores de suelo (mV), las distancias de los VL53L0X,
+el módulo ST4RT (S y K) y lo que se manda a cada motor. Los sensores no mueven el robot: solo se muestran.
+Para volver a combatir, sube otra vez `sumo_lhdt_v2`.
