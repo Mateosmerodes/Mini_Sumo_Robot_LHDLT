@@ -70,6 +70,9 @@ void escanear_i2c() {
 
 void setup() {
   Serial.begin(115200);
+#if ARDUINO_USB_CDC_ON_BOOT && ARDUINO_USB_MODE
+  Serial.setTxTimeoutMs(0);  // sin cable USB, escribir en Serial no debe frenar el programa
+#endif
   // Espera hasta 5 s a que el Monitor Serie esté abierto (por el USB nativo). Si no lo está, sigue igual.
   while (!Serial && millis() < 5000) delay(10);
   delay(500);

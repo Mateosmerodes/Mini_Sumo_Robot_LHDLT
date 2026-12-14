@@ -193,6 +193,9 @@ void leer_serie() {
 // ------------------------------------------------------------------ arranque
 void setup() {
   Serial.begin(115200);
+#if ARDUINO_USB_CDC_ON_BOOT && ARDUINO_USB_MODE
+  Serial.setTxTimeoutMs(0);  // sin cable USB, escribir en Serial no debe frenar el programa
+#endif
   while (!Serial && millis() < 3000) delay(10);
   Serial.println("=== Control WiFi robot v2 LHDT ===");
 

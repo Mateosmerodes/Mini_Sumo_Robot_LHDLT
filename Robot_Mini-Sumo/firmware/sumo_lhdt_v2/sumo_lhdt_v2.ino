@@ -172,6 +172,9 @@ void calibrar_suelo() {
 // ------------------------------------------------------------------ arranque
 void setup() {
   Serial.begin(115200);
+#if ARDUINO_USB_CDC_ON_BOOT && ARDUINO_USB_MODE
+  Serial.setTxTimeoutMs(0);  // sin cable USB, escribir en Serial no debe frenar el programa
+#endif
   pinMode(pin::MOT_STBY, OUTPUT);
   digitalWrite(pin::MOT_STBY, LOW);
   const int salidas[] = {pin::MI_IN1, pin::MI_IN2, pin::MD_IN1, pin::MD_IN2};
