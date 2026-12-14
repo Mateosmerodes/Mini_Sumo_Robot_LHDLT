@@ -17,6 +17,25 @@
 #include <Wire.h>
 #include "VL53L0X.h"  // librería de Pololu incluida en esta carpeta
 #include "pines.h"
+#include <esp_system.h>
+
+// Contador de arranques que sobrevive a los reinicios (no al quitar la batería).
+// Si sube solo mientras conduces, la ESP32 se está reiniciando (casi siempre por bajón de tensión).
+RTC_NOINIT_ATTR uint32_t arranques_marca, arranques;
+const char *motivo_reinicio = "?";
+
+const char *texto_reinicio(esp_reset_reason_t r) {
+  switch (r) {
+    case ESP_RST_POWERON: return "encendido normal";
+    case ESP_RST_BROWNOUT: return "BAJON DE TENSION";
+    case ESP_RST_SW: return "reinicio por programa";
+    case ESP_RST_PANIC: return "fallo del programa";
+    case ESP_RST_INT_WDT: case ESP_RST_TASK_WDT: case ESP_RST_WDT: return "programa colgado (watchdog)";
+    case ESP_RST_EXT: return "boton RST";
+    case ESP_RST_USB: return "USB";
+    default: return "otro";
+  }
+}
 
 const char *RED = "LHDT-robot";
 const char *CLAVE = "tabernas123";     // mínimo 8 caracteres
@@ -65,10 +84,26 @@ float limite_termico(float pedido, uint32_t ahora) {
   return limitado ? POT_LIMITE : POT_MAX;
 }
 
+// Rampa: la potencia sube como mucho RAMPA_POR_MS por milisegundo (de 0 a 85 % en ~70 ms).
+// Arrancar los motores de golpe pide un pico de corriente que hace bajar la batería y, con el L7805,
+// puede dejar a la ESP32 sin tensión suficiente.
+const float RAMPA_POR_MS = 0.012f;
+
+float rampa(float actual, float objetivo, float paso) {
+  if (objetivo == 0) return 0;                                        // parar es inmediato
+  if (actual != 0 && (objetivo > 0) != (actual > 0)) actual = 0;    // cambio de sentido: rampa desde 0
+  if (objetivo > actual) return min(objetivo, actual + paso);
+  return max(objetivo, actual - paso);
+}
+
 void aplicar(float izq, float der) {
-  float lim = limite_termico(max(fabsf(izq), fabsf(der)), millis());
-  izq = constrain(izq, -lim, lim);
-  der = constrain(der, -lim, lim);
+  static uint32_t t_antes = 0;
+  uint32_t ahora = millis();
+  float paso = (ahora - t_antes) * RAMPA_POR_MS;
+  t_antes = ahora;
+  float lim = limite_termico(max(fabsf(izq), fabsf(der)), ahora);
+  izq = rampa(aplicado_izq, constrain(izq, -lim, lim), paso);
+  der = rampa(aplicado_der, constrain(der, -lim, lim), paso);
   aplicado_izq = izq;
   aplicado_der = der;
   digitalWrite(pin::MOT_STBY, (izq != 0 || der != 0) ? HIGH : LOW);
@@ -128,6 +163,7 @@ td.v{font-weight:bold;text-align:right;min-width:110px}.mal{color:#f66}.ok{color
 <tr><td>Distancia izq / der</td><td class="v" id="t_dist">--</td></tr>
 <tr><td>Modulo ST4RT</td><td class="v" id="t_st">--</td></tr>
 <tr><td>Motores izq / der</td><td class="v" id="t_mot">--</td></tr>
+<tr><td>Arranques / ultimo motivo</td><td class="v" id="t_arr">--</td></tr>
 </table>
 <p>Movil: manten pulsados los botones. PC: flechas o W A S D (combinables), espacio para parar.<br>Si sueltas, el robot se para.</p>
 <script>
@@ -150,6 +186,7 @@ function pon(t){$('est').innerHTML='<span class="ok">Conectado</span>'+(t.lim?' 
  $('t_suelo').textContent=t.li+' / '+t.ld+' mV';
  $('t_dist').innerHTML=dist(t.oi,t.di)+' / '+dist(t.od,t.dd);
  $('t_st').textContent='S='+t.s+' K='+t.k+(t.s?' (COMBATE)':'');
+ $('t_arr').innerHTML=t.arr+' / '+(t.mot=='BAJON DE TENSION'?'<span class="mal">'+t.mot+'</span>':t.mot);
  $('t_mot').textContent=Math.round(t.mi*100)+' % / '+Math.round(t.md*100)+' %';}
 let ocupado=false;
 setInterval(async()=>{if(ocupado)return;const v=vel.value/100;
@@ -168,10 +205,10 @@ void web_mover() {
   char json[256];
   snprintf(json, sizeof(json),
            "{\"bat\":%.2f,\"li\":%u,\"ld\":%u,\"oi\":%d,\"od\":%d,\"di\":%u,\"dd\":%u,"
-           "\"s\":%d,\"k\":%d,\"mi\":%.2f,\"md\":%.2f,\"lim\":%d}",
+           "\"s\":%d,\"k\":%d,\"mi\":%.2f,\"md\":%.2f,\"lim\":%d,\"arr\":%lu,\"mot\":\"%s\"}",
            vbat(), (unsigned)analogReadMilliVolts(pin::LINEA_IZQ), (unsigned)analogReadMilliVolts(pin::LINEA_DER),
            tof_ok_izq, tof_ok_der, dist_izq, dist_der, digitalRead(pin::ST_START), digitalRead(pin::ST_KILL),
-           aplicado_izq, aplicado_der, limitado_termico);
+           aplicado_izq, aplicado_der, limitado_termico, (unsigned long)arranques, motivo_reinicio);
   servidor.send(200, "application/json", json);
 }
 
@@ -217,8 +254,14 @@ void setup() {
   tof_ok_der = iniciar_tof(tof_der, pin::XSHUT_DER, 0x31);
   Serial.printf("VL53L0X izq %s, der %s\n", tof_ok_izq ? "OK" : "FALLO", tof_ok_der ? "OK" : "FALLO");
 
+  if (arranques_marca != 0x4C484454) { arranques_marca = 0x4C484454; arranques = 0; }
+  arranques++;
+  motivo_reinicio = texto_reinicio(esp_reset_reason());
+  Serial.printf("Arranque %lu, motivo: %s\n", (unsigned long)arranques, motivo_reinicio);
+
   WiFi.mode(WIFI_AP);
   WiFi.softAP(RED, CLAVE);
+  WiFi.setTxPower(WIFI_POWER_8_5dBm);  // menos potencia de radio = menos picos de corriente (sobra para unos metros)
   servidor.on("/", web_pagina);
   servidor.on("/m", web_mover);
   servidor.begin();
