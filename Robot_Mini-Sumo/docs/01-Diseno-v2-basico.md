@@ -127,4 +127,4 @@ Subir `hardware/pcb/fabricacion/gerber_LHDT_v2.zip` al fabricante con: 2 capas, 
 - Comprobar el formato del módulo TB6612FNG comprado antes de pedir la placa.
 - Ficha técnica y anexo de cálculos: [`entrega/ficha-tecnica/`](../entrega/ficha-tecnica/README.md).
 - Base mecánica propia del equipo (requisito académico): **diseñada** en [`hardware/chasis/`](../hardware/chasis/README.md) (script de Fusion 360, STEP y STL). Falta medir las piezas marcadas con 🔶, imprimirla y probarla.
-- Compilar el firmware en el IDE de Arduino (aquí solo se ha comprobado la sintaxis con g++, sin las librerías reales).
+- ~~Compilar el firmware~~: compila sin errores con arduino-cli y el core esp32 4.0.0 (13/12/2026). Falta probarlo en el robot con [`firmware/LEEME.md`](../firmware/LEEME.md).
